@@ -29,7 +29,7 @@ export const Home = () => {
   const [selectedSubId, setSelectedSubId] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
 
-  const catalogSectionRef = useRef(null);
+  const resultsSectionRef = useRef(null);
 
   useEffect(() => {
     const fetchInitialData = async () => {
@@ -58,14 +58,23 @@ export const Home = () => {
     setSelectedCatId(catId);
     setSelectedSubId("all");
 
-    if (catId !== "all") {
-      setTimeout(() => {
-        catalogSectionRef.current?.scrollIntoView({
-          behavior: "smooth",
-          block: "start",
-        });
-      }, 100);
-    }
+    setTimeout(() => {
+      resultsSectionRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    }, 80);
+  };
+
+  const handleSelectSubcategory = (subId) => {
+    setSelectedSubId(subId);
+
+    setTimeout(() => {
+      resultsSectionRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    }, 80);
   };
 
   const activeSubcategories =
@@ -242,11 +251,7 @@ export const Home = () => {
       )}
 
       {/* NAVEGACIÓN POR RUBROS + BUSCADOR */}
-      <section
-        id="catalogo"
-        ref={catalogSectionRef}
-        className="swatch-nav-section"
-      >
+      <section id="catalogo" className="swatch-nav-section">
         <div className="section-editorial-header">
           <div>
             <span className="section-kicker">Explorá por categoría</span>
@@ -300,13 +305,23 @@ export const Home = () => {
             );
           })}
         </div>
+      </section>
 
+      {/* GRILLA DE PRODUCTOS Y SUBCATEGORÍAS */}
+      <section
+        ref={resultsSectionRef}
+        className="catalog-results-section"
+        style={{ scrollMarginTop: "95px" }}
+      >
         {activeSubcategories.length > 0 && (
-          <div className="subcat-pills-track">
+          <div
+            className="subcat-pills-track"
+            style={{ marginBottom: "1.25rem" }}
+          >
             <button
               type="button"
               className={`subcat-pill ${selectedSubId === "all" ? "active" : ""}`}
-              onClick={() => setSelectedSubId("all")}
+              onClick={() => handleSelectSubcategory("all")}
             >
               Todos en este rubro
             </button>
@@ -317,7 +332,7 @@ export const Home = () => {
                   key={subId}
                   type="button"
                   className={`subcat-pill ${String(selectedSubId) === String(subId) ? "active" : ""}`}
-                  onClick={() => setSelectedSubId(subId)}
+                  onClick={() => handleSelectSubcategory(subId)}
                 >
                   {sub.name}
                 </button>
@@ -325,10 +340,7 @@ export const Home = () => {
             })}
           </div>
         )}
-      </section>
 
-      {/* GRILLA DE PRODUCTOS */}
-      <section className="catalog-results-section">
         <div className="results-bar">
           <span>
             Mostrando <strong>{filteredProducts.length}</strong>{" "}

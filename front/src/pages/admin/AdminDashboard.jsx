@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { useAuth } from "../../context/AuthContext.jsx";
 import {
   getProducts,
   getCategories,
   getSubcategories,
-} from "../../services/api";
+  API_URL,
+} from "../../services/api.js";
 import {
   createProductWithImages,
   updateProductWithImages,
@@ -14,7 +15,6 @@ import {
 } from "../../services/adminService.js";
 import { Loader } from "../../components/Loader.jsx";
 import "../../styles/adminDashboard.css";
-import { API_URL } from "../../services/api.js";
 
 const PRESET_COLORS = [
   { name: "Blanco", hex: "#FFFFFF" },
@@ -43,7 +43,7 @@ const PRESET_COLORS = [
 
 const resolveImageUrl = (path) => {
   if (!path)
-    return "https://placehold.co/400x400/ede4d8/a0604a?text=Nüdo+e+Hilarias";
+    return "https://placehold.co/400x400/ede4d8/9e5a44?text=Nüdo+e+Hilarias";
   return path.startsWith("http") ? path : `${API_URL}${path}`;
 };
 
@@ -60,6 +60,7 @@ export const AdminDashboard = () => {
   const [error, setError] = useState(null);
   const [message, setMessage] = useState(null);
 
+  // Estados del formulario
   const [editingId, setEditingId] = useState(null);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -76,7 +77,12 @@ export const AdminDashboard = () => {
   const [variants, setVariants] = useState([]);
   const [selectedColors, setSelectedColors] = useState([]);
   const [customColorName, setCustomColorName] = useState("");
-  const [customColorHex, setCustomColorHex] = useState("#a0604a");
+  const [customColorHex, setCustomColorHex] = useState("#9e5a44");
+
+  // Estados para buscador y filtros del inventario
+  const [searchInventory, setSearchInventory] = useState("");
+  const [filterCategory, setFilterCategory] = useState("all");
+  const [filterStatus, setFilterStatus] = useState("all");
 
   const loadData = async () => {
     try {
@@ -86,13 +92,56 @@ export const AdminDashboard = () => {
       setProducts(productsData);
       setCategories(categoriesData);
       setSubcategories(subcategoriesData);
-    } catch (error) {
-      console.error(error);
-      setError(error.message || "Error al cargar los productos");
+    } catch (err) {
+      console.error(err);
+      setError(err.message || "Error al cargar los productos");
     } finally {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  useEffect(() => {
+    if (message) {
+      const timer = setTimeout(() => setMessage(null), 5000);
+      return () => clearTimeout(timer);
+    }
+  }, [message]);
+
+  useEffect(() => {
+    if (error) {
+      const timer = setTimeout(() => setError(null), 5000);
+      return () => clearTimeout(timer);
+    }
+  }, [error]);
+
+  // Filtrado en vivo del inventario
+  const filteredInventory = useMemo(() => {
+    return products.filter((p) => {
+      const term = searchInventory.toLowerCase().trim();
+      const matchesSearch =
+        !term ||
+        p.name?.toLowerCase().includes(term) ||
+        p.subcategory_name?.toLowerCase().includes(term) ||
+        p.category_name?.toLowerCase().includes(term);
+
+      const matchesCategory =
+        filterCategory === "all" ||
+        String(p.category_id) === String(filterCategory);
+
+      const isLowStock = Number(p.stock) <= Number(p.min_stock || 5);
+      const matchesStatus =
+        filterStatus === "all" ||
+        (filterStatus === "visible" && Number(p.is_active) === 1) ||
+        (filterStatus === "paused" && Number(p.is_active) === 0) ||
+        (filterStatus === "low-stock" && isLowStock);
+
+      return matchesSearch && matchesCategory && matchesStatus;
+    });
+  }, [products, searchInventory, filterCategory, filterStatus]);
 
   const handleCategoryChange = (event) => {
     const categoryId = event.target.value;
@@ -163,7 +212,6 @@ export const AdminDashboard = () => {
     setUnitType(product.unit_type || "unidad");
     setMinStock(product.min_stock || 5);
 
-    // Cargar variantes si el producto tiene medidas
     if (Array.isArray(product.variants) && product.variants.length > 0) {
       setVariants(
         product.variants.map((v) => ({
@@ -176,7 +224,6 @@ export const AdminDashboard = () => {
       setVariants([]);
     }
 
-    // Cargar colores si el producto tiene colores
     if (Array.isArray(product.colors) && product.colors.length > 0) {
       setSelectedColors(product.colors);
     } else {
@@ -232,9 +279,9 @@ export const AdminDashboard = () => {
           return p;
         }),
       );
-    } catch (error) {
-      console.error(error);
-      setError(error.message || "Error al actualizar estado");
+    } catch (err) {
+      console.error(err);
+      setError(err.message || "Error al actualizar estado");
     }
   };
 
@@ -264,29 +311,11 @@ export const AdminDashboard = () => {
         );
         setMessage(response?.message || "Producto eliminado con éxito");
       }
-    } catch (error) {
-      console.error(error);
-      setError(error.message || "Error al procesar la eliminación");
+    } catch (err) {
+      console.error(err);
+      setError(err.message || "Error al procesar la eliminación");
     }
   };
-
-  useEffect(() => {
-    loadData();
-  }, []);
-
-  useEffect(() => {
-    if (message) {
-      const timer = setTimeout(() => setMessage(null), 5000);
-      return () => clearTimeout(timer);
-    }
-  }, [message]);
-
-  useEffect(() => {
-    if (error) {
-      const timer = setTimeout(() => setError(null), 5000);
-      return () => clearTimeout(timer);
-    }
-  }, [error]);
 
   const handleImageChange = (event) => {
     const files = Array.from(event.target.files);
@@ -344,9 +373,9 @@ export const AdminDashboard = () => {
 
       handleCancelEdit();
       loadData();
-    } catch (error) {
-      console.error(error);
-      setError(error.message || "Error al guardar el producto");
+    } catch (err) {
+      console.error(err);
+      setError(err.message || "Error al guardar el producto");
     } finally {
       setSubmitting(false);
     }
@@ -364,9 +393,9 @@ export const AdminDashboard = () => {
           return p;
         }),
       );
-    } catch (error) {
-      console.error(error);
-      setError(error.message || "Error al actualizar destacado");
+    } catch (err) {
+      console.error(err);
+      setError(err.message || "Error al actualizar destacado");
     }
   };
 
@@ -375,25 +404,12 @@ export const AdminDashboard = () => {
   return (
     <div className="admin-container">
       {message && (
-        <div
-          className="admin-alert success"
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-          }}
-        >
+        <div className="admin-alert success">
           <span>{message}</span>
           <button
             type="button"
+            className="alert-close-btn"
             onClick={() => setMessage(null)}
-            style={{
-              background: "transparent",
-              border: "none",
-              fontWeight: "700",
-              cursor: "pointer",
-              color: "inherit",
-            }}
           >
             ✕
           </button>
@@ -401,25 +417,12 @@ export const AdminDashboard = () => {
       )}
 
       {error && (
-        <div
-          className="admin-alert danger"
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-          }}
-        >
+        <div className="admin-alert danger">
           <span>{typeof error === "string" ? error : error.message}</span>
           <button
             type="button"
+            className="alert-close-btn"
             onClick={() => setError(null)}
-            style={{
-              background: "transparent",
-              border: "none",
-              fontWeight: "700",
-              cursor: "pointer",
-              color: "inherit",
-            }}
           >
             ✕
           </button>
@@ -427,8 +430,13 @@ export const AdminDashboard = () => {
       )}
 
       <div className="admin-grid">
-        <section className="admin-card">
-          <h2>{editingId ? "Editar Producto" : "Nuevo Producto"}</h2>
+        {/* COLUMNA IZQUIERDA: FORMULARIO DE CARGA / EDICIÓN */}
+        <section className="admin-card form-card-sticky">
+          <div className="card-header-flex">
+            <h2>{editingId ? "Editar Producto" : "Nuevo Producto"}</h2>
+            {editingId && <span className="editing-badge">Modo edición</span>}
+          </div>
+
           <form className="admin-form" onSubmit={handleSubmit}>
             <div className="form-group">
               <label>Nombre del producto *</label>
@@ -507,38 +515,13 @@ export const AdminDashboard = () => {
             </div>
 
             {/* SECCIÓN DE MEDIDAS / VARIANTES */}
-            <div
-              className="form-group"
-              style={{
-                background: "#faf7f2",
-                padding: "1rem",
-                borderRadius: "8px",
-                border: "1px solid #e6ddd0",
-              }}
-            >
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  marginBottom: "0.6rem",
-                }}
-              >
-                <label style={{ margin: 0, fontWeight: 600 }}>
-                  Medidas y Precios (Opcional)
-                </label>
+            <div className="admin-sub-box">
+              <div className="sub-box-header">
+                <label>Medidas y Precios (Opcional)</label>
                 <button
                   type="button"
+                  className="btn-add-variant-sm"
                   onClick={handleAddVariant}
-                  style={{
-                    background: "#a0604a",
-                    color: "#fff",
-                    border: "none",
-                    borderRadius: "6px",
-                    padding: "0.35rem 0.75rem",
-                    fontSize: "0.85rem",
-                    cursor: "pointer",
-                  }}
                 >
                   + Agregar medida
                 </button>
@@ -546,16 +529,10 @@ export const AdminDashboard = () => {
 
               {!hasVariants ? (
                 <>
-                  <small
-                    style={{
-                      display: "block",
-                      color: "#6b5e54",
-                      marginBottom: "0.75rem",
-                    }}
-                  >
-                    Si el producto viene en una única medida, completá precio y
-                    stock acá. Si tiene varias medidas con distintos precios,
-                    tocá &quot;+ Agregar medida&quot;.
+                  <small className="sub-box-hint">
+                    Si viene en una única medida, completá precio y stock acá.
+                    Si tiene varias medidas con distintos precios, tocá &quot;+
+                    Agregar medida&quot;.
                   </small>
                   <div className="form-row">
                     <div className="form-group col-half">
@@ -582,26 +559,12 @@ export const AdminDashboard = () => {
                   </div>
                 </>
               ) : (
-                <div
-                  style={{
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: "0.6rem",
-                  }}
-                >
+                <div className="variants-list-stack">
                   {variants.map((v, idx) => (
-                    <div
-                      key={idx}
-                      style={{
-                        display: "grid",
-                        gridTemplateColumns: "1.4fr 1fr 0.9fr auto",
-                        gap: "0.5rem",
-                        alignItems: "center",
-                      }}
-                    >
+                    <div key={idx} className="variant-row-grid">
                       <input
                         type="text"
-                        placeholder="Medida (ej: 15mm, N° 4)"
+                        placeholder="Medida (ej: 15mm)"
                         value={v.measure}
                         onChange={(e) =>
                           handleVariantChange(idx, "measure", e.target.value)
@@ -629,17 +592,9 @@ export const AdminDashboard = () => {
                       />
                       <button
                         type="button"
+                        className="btn-remove-variant"
                         onClick={() => handleRemoveVariant(idx)}
                         title="Quitar medida"
-                        style={{
-                          background: "#fee2e2",
-                          color: "#b91c1c",
-                          border: "none",
-                          borderRadius: "6px",
-                          padding: "0.45rem 0.65rem",
-                          cursor: "pointer",
-                          fontWeight: "bold",
-                        }}
                       >
                         ✕
                       </button>
@@ -650,27 +605,12 @@ export const AdminDashboard = () => {
             </div>
 
             {/* SECCIÓN DE COLORES */}
-            <div
-              className="form-group"
-              style={{
-                background: "#faf7f2",
-                padding: "1rem",
-                borderRadius: "8px",
-                border: "1px solid #e6ddd0",
-              }}
-            >
-              <label style={{ fontWeight: 600, marginBottom: "0.5rem" }}>
+            <div className="admin-sub-box">
+              <label className="sub-box-title">
                 Colores disponibles ({selectedColors.length} seleccionados)
               </label>
 
-              <div
-                style={{
-                  display: "flex",
-                  flexWrap: "wrap",
-                  gap: "0.45rem",
-                  marginBottom: "0.8rem",
-                }}
-              >
+              <div className="preset-colors-grid">
                 {PRESET_COLORS.map((color) => {
                   const isSelected = selectedColors.some(
                     (c) => c.name.toLowerCase() === color.name.toLowerCase(),
@@ -679,31 +619,12 @@ export const AdminDashboard = () => {
                     <button
                       key={color.name}
                       type="button"
+                      className={`preset-color-chip ${isSelected ? "selected" : ""}`}
                       onClick={() => handleToggleColor(color)}
-                      style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: "0.4rem",
-                        padding: "0.3rem 0.6rem",
-                        borderRadius: "999px",
-                        border: isSelected
-                          ? "2px solid #a0604a"
-                          : "1px solid #d6ccc2",
-                        background: isSelected ? "#f3e5dc" : "#ffffff",
-                        fontSize: "0.8rem",
-                        cursor: "pointer",
-                        fontWeight: isSelected ? "600" : "400",
-                      }}
                     >
                       <span
-                        style={{
-                          width: "12px",
-                          height: "12px",
-                          borderRadius: "50%",
-                          backgroundColor: color.hex,
-                          border: "1px solid rgba(0,0,0,0.2)",
-                          display: "inline-block",
-                        }}
+                        className="chip-dot"
+                        style={{ backgroundColor: color.hex }}
                       />
                       {color.name}
                     </button>
@@ -711,45 +632,24 @@ export const AdminDashboard = () => {
                 })}
               </div>
 
-              {/* Agregar color personalizado */}
-              <div
-                style={{
-                  display: "flex",
-                  gap: "0.5rem",
-                  alignItems: "center",
-                }}
-              >
+              <div className="custom-color-bar">
                 <input
                   type="color"
                   value={customColorHex}
                   onChange={(e) => setCustomColorHex(e.target.value)}
-                  style={{
-                    width: "38px",
-                    height: "36px",
-                    padding: "2px",
-                    cursor: "pointer",
-                  }}
+                  className="color-picker-input"
                   title="Elegir tono"
                 />
                 <input
                   type="text"
                   value={customColorName}
                   onChange={(e) => setCustomColorName(e.target.value)}
-                  placeholder="Otro color (ej: Verde Manzana, Salmón...)"
-                  style={{ flex: 1 }}
+                  placeholder="Otro color (ej: Verde Manzana...)"
                 />
                 <button
                   type="button"
+                  className="btn-add-custom-color"
                   onClick={handleAddCustomColor}
-                  style={{
-                    background: "#5c4d42",
-                    color: "#fff",
-                    border: "none",
-                    borderRadius: "6px",
-                    padding: "0.45rem 0.75rem",
-                    fontSize: "0.85rem",
-                    cursor: "pointer",
-                  }}
                 >
                   Agregar
                 </button>
@@ -818,32 +718,91 @@ export const AdminDashboard = () => {
           </form>
         </section>
 
+        {/* COLUMNA DERECHA: INVENTARIO CON BUSCADOR Y FILTROS */}
         <section className="admin-card">
           <div className="card-header-flex">
-            <h3>Inventario ({products.length})</h3>
+            <div>
+              <h3>Inventario de Productos</h3>
+              <span className="inventory-subtitle">
+                Mostrando {filteredInventory.length} de {products.length}{" "}
+                artículos
+              </span>
+            </div>
             <button className="btn-refresh-sm" onClick={loadData}>
-              Actualizar
+              ↻ Actualizar
             </button>
+          </div>
+
+          {/* BARRA DE BÚSQUEDA Y FILTROS */}
+          <div className="admin-filters-toolbar">
+            <div className="admin-search-wrap">
+              <input
+                type="search"
+                value={searchInventory}
+                onChange={(e) => setSearchInventory(e.target.value)}
+                placeholder="Buscar producto por nombre o rubro..."
+              />
+            </div>
+
+            <div className="admin-selects-wrap">
+              <select
+                value={filterCategory}
+                onChange={(e) => setFilterCategory(e.target.value)}
+              >
+                <option value="all">Todas las categorías</option>
+                {categories.map((c) => (
+                  <option key={c.idcategories} value={c.idcategories}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={filterStatus}
+                onChange={(e) => setFilterStatus(e.target.value)}
+              >
+                <option value="all">Todos los estados</option>
+                <option value="visible">Solo visibles</option>
+                <option value="paused">Solo pausados</option>
+                <option value="low-stock">Stock bajo ⚠️</option>
+              </select>
+            </div>
           </div>
 
           {loading ? (
             <Loader message="Cargando inventario..." />
+          ) : filteredInventory.length === 0 ? (
+            <div className="empty-inventory-box">
+              <p>No hay productos que coincidan con tu búsqueda.</p>
+              {(searchInventory ||
+                filterCategory !== "all" ||
+                filterStatus !== "all") && (
+                <button
+                  type="button"
+                  className="btn-refresh-sm"
+                  onClick={() => {
+                    setSearchInventory("");
+                    setFilterCategory("all");
+                    setFilterStatus("all");
+                  }}
+                >
+                  Limpiar filtros
+                </button>
+              )}
+            </div>
           ) : (
             <div className="table-responsive">
               <table className="admin-table">
                 <thead>
                   <tr>
-                    <th>Foto</th>
                     <th>Producto</th>
-                    <th>Precio</th>
-                    <th>Stock</th>
-                    <th>Destacado</th>
-                    <th>Visibilidad</th>
+                    <th>Precio y Stock</th>
+                    <th>Estado</th>
                     <th>Acciones</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {products.map((p) => {
+                  {filteredInventory.map((p) => {
                     const id = p.idproducts || p.id;
                     const img = resolveImageUrl(p.image_path);
                     const isLowStock =
@@ -858,117 +817,105 @@ export const AdminDashboard = () => {
                         key={id}
                         className={isLowStock ? "row-low-stock" : ""}
                       >
-                        <td>
-                          <img
-                            src={img}
-                            alt={p.name}
-                            className="table-thumbnail"
-                          />
-                        </td>
-                        <td>
-                          <strong>{p.name}</strong>
-                          <div className="table-subcat-badge">
-                            {p.category_name} ➔ {p.subcategory_name}
+                        <td data-label="Producto">
+                          <div className="product-cell-flex">
+                            <img
+                              src={img}
+                              alt={p.name}
+                              className="table-thumbnail"
+                            />
+                            <div className="product-cell-details">
+                              <strong className="product-cell-name">
+                                {p.name}
+                              </strong>
+                              <span className="table-subcat-badge">
+                                {p.category_name} ➔ {p.subcategory_name}
+                              </span>
+
+                              {prodVariants.length > 0 && (
+                                <span className="table-variants-line">
+                                  Medidas:{" "}
+                                  {prodVariants
+                                    .map((v) => v.measure)
+                                    .join(", ")}
+                                </span>
+                              )}
+
+                              {prodColors.length > 0 && (
+                                <div className="table-colors-row">
+                                  {prodColors.map((c, idx) => (
+                                    <span
+                                      key={idx}
+                                      title={c.name}
+                                      className="table-color-dot"
+                                      style={{ backgroundColor: c.hex }}
+                                    />
+                                  ))}
+                                </div>
+                              )}
+                            </div>
                           </div>
-                          {prodVariants.length > 0 && (
-                            <div
-                              style={{
-                                fontSize: "0.75rem",
-                                color: "#6b5e54",
-                                marginTop: "2px",
-                              }}
-                            >
-                              Medidas:{" "}
-                              {prodVariants.map((v) => v.measure).join(", ")}
-                            </div>
-                          )}
-                          {prodColors.length > 0 && (
-                            <div
-                              style={{
-                                display: "flex",
-                                gap: "3px",
-                                marginTop: "4px",
-                                flexWrap: "wrap",
-                              }}
-                            >
-                              {prodColors.map((c, idx) => (
-                                <span
-                                  key={idx}
-                                  title={c.name}
-                                  style={{
-                                    width: "11px",
-                                    height: "11px",
-                                    borderRadius: "50%",
-                                    backgroundColor: c.hex,
-                                    border: "1px solid rgba(0,0,0,0.25)",
-                                    display: "inline-block",
-                                  }}
-                                />
-                              ))}
-                            </div>
-                          )}
                         </td>
-                        <td>
-                          {prodVariants.length > 0 ? (
-                            <>
-                              Desde ${Number(p.price).toFixed(2)}
+
+                        <td data-label="Precio y Stock">
+                          <div className="price-stock-cell">
+                            <span className="cell-price-main">
+                              {prodVariants.length > 0 ? "Desde " : ""}$
+                              {Number(p.price).toLocaleString("es-AR")}
                               <small className="unit-label">
                                 /{p.unit_type || "un"}
                               </small>
-                            </>
-                          ) : (
-                            <>
-                              ${Number(p.price).toFixed(2)}
-                              <small className="unit-label">
-                                /{p.unit_type || "un"}
-                              </small>
-                            </>
-                          )}
+                            </span>
+                            <span
+                              className={
+                                isLowStock
+                                  ? "badge-low-stock"
+                                  : "badge-ok-stock"
+                              }
+                            >
+                              {p.stock} {p.unit_type || "un."}
+                              {isLowStock && " ⚠️"}
+                            </span>
+                          </div>
                         </td>
-                        <td>
-                          <span
-                            className={
-                              isLowStock ? "badge-low-stock" : "badge-ok-stock"
-                            }
-                          >
-                            {p.stock} {p.unit_type || "un."}
-                            {isLowStock && " ⚠️"}
-                          </span>
+
+                        <td data-label="Estado">
+                          <div className="status-toggles-cell">
+                            <button
+                              type="button"
+                              className={`btn-toggle-badge ${p.is_active === 1 ? "active-yes" : "active-no"}`}
+                              onClick={() => handleToggle(id, p.is_active)}
+                            >
+                              {p.is_active === 1 ? "Visible" : "Pausado"}
+                            </button>
+                            <button
+                              type="button"
+                              className={`btn-toggle-badge ${p.is_featured === 1 ? "featured-yes" : "featured-no"}`}
+                              onClick={() =>
+                                handleToggleFeatured(id, p.is_featured)
+                              }
+                              title="Alternar destacado"
+                            >
+                              {p.is_featured === 1
+                                ? "⭐ Destacado"
+                                : "☆ Normal"}
+                            </button>
+                          </div>
                         </td>
-                        <td>
-                          <button
-                            type="button"
-                            className={`btn-toggle-badge ${p.is_featured === 1 ? "featured-yes" : "featured-no"}`}
-                            onClick={() =>
-                              handleToggleFeatured(id, p.is_featured)
-                            }
-                            title="Alternar destacado"
-                          >
-                            {p.is_featured === 1 ? "⭐ Sí" : "☆ No"}
-                          </button>
-                        </td>
-                        <td>
-                          <button
-                            type="button"
-                            className={`btn-toggle-badge ${p.is_active === 1 ? "active-yes" : "active-no"}`}
-                            onClick={() => handleToggle(id, p.is_active)}
-                          >
-                            {p.is_active === 1 ? "Visible" : "Pausado"}
-                          </button>
-                        </td>
-                        <td>
+
+                        <td data-label="Acciones">
                           <div className="actions-cell">
                             <button
+                              type="button"
                               className="btn-action-edit"
                               onClick={() => handleEditClick(p)}
-                              title="Editar producto"
                             >
                               Editar
                             </button>
                             <button
+                              type="button"
                               className="btn-action-delete"
                               onClick={() => handleDelete(id)}
-                              title="Eliminar producto"
                             >
                               Eliminar
                             </button>

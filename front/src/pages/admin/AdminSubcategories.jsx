@@ -1,8 +1,8 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Loader } from "../../components/Loader.jsx";
-import "../../styles/adminSubcategories.css";
 import { API_URL } from "../../services/api.js";
 import { useAuth } from "../../context/AuthContext.jsx";
+import "../../styles/adminSubcategories.css";
 
 export const AdminSubcategories = () => {
   const { token } = useAuth();
@@ -10,13 +10,15 @@ export const AdminSubcategories = () => {
   const [subcategories, setSubcategories] = useState([]);
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [message, setMessage] = useState(null);
 
   const [selectedCategoryId, setSelectedCategoryId] = useState("");
   const [subcategoryName, setSubcategoryName] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState({ message: "", type: "" });
+
+  // Buscador y filtro por categoría padre
+  const [searchTerm, setSearchTerm] = useState("");
+  const [filterCategory, setFilterCategory] = useState("all");
 
   const loadData = async () => {
     try {
@@ -53,6 +55,23 @@ export const AdminSubcategories = () => {
     }
   }, [feedback]);
 
+  const filteredSubcategories = useMemo(() => {
+    const term = searchTerm.toLowerCase().trim();
+    return subcategories.filter((sub) => {
+      const matchesSearch =
+        !term ||
+        sub.name?.toLowerCase().includes(term) ||
+        sub.category_name?.toLowerCase().includes(term) ||
+        sub.slug?.toLowerCase().includes(term);
+
+      const matchesParent =
+        filterCategory === "all" ||
+        String(sub.category_id) === String(filterCategory);
+
+      return matchesSearch && matchesParent;
+    });
+  }, [subcategories, searchTerm, filterCategory]);
+
   const handleCreate = async (event) => {
     event.preventDefault();
 
@@ -80,7 +99,7 @@ export const AdminSubcategories = () => {
       const data = await res.json();
 
       if (!res.ok) {
-        throw new Error(data.error);
+        throw new Error(data.error || "Error al crear la subcategoría");
       }
 
       setFeedback({
@@ -92,7 +111,7 @@ export const AdminSubcategories = () => {
     } catch (error) {
       console.error(error);
       setFeedback({
-        message: "Error al crear la subcategoría",
+        message: error.message || "Error al crear la subcategoría",
         type: "danger",
       });
     } finally {
@@ -105,25 +124,12 @@ export const AdminSubcategories = () => {
       {feedback.message && (
         <div
           className={`admin-alert ${feedback.type === "danger" ? "danger" : "success"}`}
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            marginBottom: "1.5rem",
-          }}
         >
           <span>{feedback.message}</span>
           <button
             type="button"
+            className="alert-close-btn"
             onClick={() => setFeedback({ message: "", type: "" })}
-            style={{
-              background: "transparent",
-              border: "none",
-              fontWeight: "700",
-              cursor: "pointer",
-              color: "inherit",
-              fontSize: "1rem",
-            }}
           >
             ✕
           </button>
@@ -133,15 +139,9 @@ export const AdminSubcategories = () => {
       <div className="admin-subcat-header">
         <h2>Gestión de Subcategorías</h2>
         <p className="admin-subcat-subtitle">
-          Organiza tipos específicos dentro de cada categoría principal
+          Organizá tipos específicos dentro de cada categoría principal
         </p>
       </div>
-
-      {feedback.message && (
-        <div className={`feedback-alert ${feedback.type}`}>
-          {feedback.message}
-        </div>
-      )}
 
       <div className="admin-subcat-grid">
         <section className="admin-card form-card">
@@ -181,11 +181,11 @@ export const AdminSubcategories = () => {
               className="btn-primary"
               disabled={submitting || categories.length === 0}
             >
-              {submitting ? "Guardando..." : " Guardar Subcategoría"}
+              {submitting ? "Guardando..." : "Guardar Subcategoría"}
             </button>
             {categories.length === 0 && (
               <small className="hint-text">
-                Primero debes crear al menos una Categoría principal.
+                Primero debés crear al menos una Categoría principal.
               </small>
             )}
           </form>
@@ -193,16 +193,60 @@ export const AdminSubcategories = () => {
 
         <section className="admin-card list-card">
           <div className="card-header-flex">
-            <h3>Subcategorías Registradas ({subcategories.length})</h3>
+            <div>
+              <h3>Subcategorías Registradas</h3>
+              <span className="list-count-subtitle">
+                Mostrando {filteredSubcategories.length} de{" "}
+                {subcategories.length}
+              </span>
+            </div>
             <button onClick={loadData} className="btn-refresh-sm">
-              Actualizar
+              ↻ Actualizar
             </button>
+          </div>
+
+          <div className="tax-filters-bar">
+            <input
+              type="search"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Buscar subcategoría..."
+            />
+            <select
+              value={filterCategory}
+              onChange={(e) => setFilterCategory(e.target.value)}
+            >
+              <option value="all">Todas las categorías</option>
+              {categories.map((cat) => (
+                <option key={cat.idcategories} value={cat.idcategories}>
+                  {cat.name}
+                </option>
+              ))}
+            </select>
           </div>
 
           {loading ? (
             <Loader message="Cargando subcategorías..." />
-          ) : subcategories.length === 0 ? (
-            <p className="empty-text">No hay subcategorías creadas aún.</p>
+          ) : filteredSubcategories.length === 0 ? (
+            <div className="empty-tax-box">
+              <p>
+                {subcategories.length === 0
+                  ? "No hay subcategorías creadas aún."
+                  : "No encontramos subcategorías con ese filtro."}
+              </p>
+              {(searchTerm || filterCategory !== "all") && (
+                <button
+                  type="button"
+                  className="btn-refresh-sm"
+                  onClick={() => {
+                    setSearchTerm("");
+                    setFilterCategory("all");
+                  }}
+                >
+                  Limpiar filtros
+                </button>
+              )}
+            </div>
           ) : (
             <div className="subcat-table-wrap">
               <table className="subcat-table">
@@ -214,7 +258,7 @@ export const AdminSubcategories = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  {subcategories.map((sub) => (
+                  {filteredSubcategories.map((sub) => (
                     <tr key={sub.idsubcategories}>
                       <td>
                         <strong>{sub.name}</strong>

@@ -1,6 +1,7 @@
 import { NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 import "../styles/adminNavbar.css";
+import nudoLogo from "../assets/nudo.png";
 
 export const AdminNavbar = () => {
   const { user, logout } = useAuth();
@@ -15,7 +16,17 @@ export const AdminNavbar = () => {
     <header className="admin-nav-wrapper">
       <div className="admin-nav-container">
         <div className="admin-brand">
-          <span className="admin-brand-icon">🧶</span>
+          <img
+            src={nudoLogo}
+            alt="Logo Nüdo e Hilarias"
+            className="admin-brand-logo"
+            style={{
+              width: "34px",
+              height: "34px",
+              objectFit: "contain",
+              borderRadius: "6px",
+            }}
+          />
           <div>
             <h1 className="admin-brand-title">Punto y Trama</h1>
             <span className="admin-user-tag">

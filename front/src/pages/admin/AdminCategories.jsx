@@ -1,8 +1,8 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Loader } from "../../components/Loader.jsx";
-import "../../styles/adminCategories.css";
 import { API_URL } from "../../services/api.js";
 import { useAuth } from "../../context/AuthContext.jsx";
+import "../../styles/adminCategories.css";
 
 export const AdminCategories = () => {
   const { token } = useAuth();
@@ -12,8 +12,10 @@ export const AdminCategories = () => {
   const [newCatName, setNewCatName] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState({ message: "", type: "" });
-  const [error, setError] = useState(null);
-  const [message, setMessage] = useState(null);
+
+  // Buscador y ordenamiento
+  const [searchTerm, setSearchTerm] = useState("");
+  const [sortOrder, setSortOrder] = useState("recent");
 
   const loadCategories = async () => {
     try {
@@ -44,6 +46,21 @@ export const AdminCategories = () => {
     }
   }, [feedback]);
 
+  const filteredCategories = useMemo(() => {
+    const term = searchTerm.toLowerCase().trim();
+    return categories
+      .filter(
+        (cat) =>
+          !term ||
+          cat.name?.toLowerCase().includes(term) ||
+          cat.slug?.toLowerCase().includes(term),
+      )
+      .sort((a, b) => {
+        if (sortOrder === "alpha") return a.name.localeCompare(b.name);
+        return Number(b.idcategories) - Number(a.idcategories);
+      });
+  }, [categories, searchTerm, sortOrder]);
+
   const handleCreateCategory = async (event) => {
     event.preventDefault();
     if (!newCatName.trim() || submitting) return;
@@ -65,7 +82,7 @@ export const AdminCategories = () => {
       const data = await res.json();
 
       if (!res.ok) {
-        throw new Error(data.error);
+        throw new Error(data.error || "Error al crear la categoría");
       }
 
       setFeedback({ message: "Categoría creada con éxito", type: "success" });
@@ -73,7 +90,10 @@ export const AdminCategories = () => {
       loadCategories();
     } catch (error) {
       console.error(error);
-      setFeedback({ message: "Error al crear la categoría", type: "danger" });
+      setFeedback({
+        message: error.message || "Error al crear la categoría",
+        type: "danger",
+      });
     } finally {
       setSubmitting(false);
     }
@@ -84,65 +104,31 @@ export const AdminCategories = () => {
       {feedback.message && (
         <div
           className={`admin-alert ${feedback.type === "danger" ? "danger" : "success"}`}
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            marginBottom: "1.5rem",
-          }}
         >
           <span>{feedback.message}</span>
           <button
             type="button"
+            className="alert-close-btn"
             onClick={() => setFeedback({ message: "", type: "" })}
-            style={{
-              background: "transparent",
-              border: "none",
-              fontWeight: "700",
-              cursor: "pointer",
-              color: "inherit",
-              fontSize: "1rem",
-            }}
           >
             ✕
           </button>
         </div>
       )}
 
-      <div className="admin-subcat-header">
-        <h2>Gestión de Subcategorías</h2>
-        <p className="admin-subcat-subtitle">
-          Organiza tipos específicos dentro de cada categoría principal
+      <div className="admin-cat-header">
+        <h2>Gestión de Categorías</h2>
+        <p className="admin-cat-subtitle">
+          Creá rubros principales para organizar lanas, hilos, agujas y mercería
         </p>
       </div>
-
-      {feedback.message && (
-        <div className={`feedback-alert ${feedback.type}`}>
-          {feedback.message}
-        </div>
-      )}
-
-      <div className="admin-cat-header">
-        <div>
-          <h2>Gestión de Categorías</h2>
-          <p className="admin-cat-subtitle">
-            Crea categorías para organizar lanas, hilos, agujas y accesorios.
-          </p>
-        </div>
-      </div>
-
-      {feedback.message && (
-        <div className={`feedback-alert ${feedback.type}`}>
-          {feedback.message}
-        </div>
-      )}
 
       <div className="admin-cat-grid">
         <section className="admin-card form-card">
           <h3>Nueva Categoría</h3>
           <form onSubmit={handleCreateCategory} className="cat-form">
             <div className="form-group">
-              <label htmlFor="catName">Nombre de la categoría</label>
+              <label htmlFor="catName">Nombre de la categoría *</label>
               <input
                 id="catName"
                 type="text"
@@ -160,16 +146,52 @@ export const AdminCategories = () => {
 
         <section className="admin-card list-card">
           <div className="card-header-flex">
-            <h3>Categorías Existentes ({categories.length})</h3>
+            <div>
+              <h3>Categorías Existentes</h3>
+              <span className="list-count-subtitle">
+                Mostrando {filteredCategories.length} de {categories.length}
+              </span>
+            </div>
             <button onClick={loadCategories} className="btn-refresh-sm">
-              Actualizar
+              ↻ Actualizar
             </button>
+          </div>
+
+          <div className="tax-filters-bar">
+            <input
+              type="search"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Buscar categoría por nombre..."
+            />
+            <select
+              value={sortOrder}
+              onChange={(e) => setSortOrder(e.target.value)}
+            >
+              <option value="recent">Más recientes primero</option>
+              <option value="alpha">Orden alfabético (A-Z)</option>
+            </select>
           </div>
 
           {loading ? (
             <Loader message="Cargando categorías..." />
-          ) : categories.length === 0 ? (
-            <p className="empty-text">No hay categorías registradas aún.</p>
+          ) : filteredCategories.length === 0 ? (
+            <div className="empty-tax-box">
+              <p>
+                {categories.length === 0
+                  ? "No hay categorías registradas aún."
+                  : "No encontramos categorías con ese nombre."}
+              </p>
+              {searchTerm && (
+                <button
+                  type="button"
+                  className="btn-refresh-sm"
+                  onClick={() => setSearchTerm("")}
+                >
+                  Limpiar búsqueda
+                </button>
+              )}
+            </div>
           ) : (
             <div className="cat-table-wrap">
               <table className="cat-table">
@@ -181,7 +203,7 @@ export const AdminCategories = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  {categories.map((cat) => (
+                  {filteredCategories.map((cat) => (
                     <tr key={cat.idcategories}>
                       <td>
                         <strong>#{cat.idcategories}</strong>

@@ -9,13 +9,28 @@ const generateSlug = (name) => {
     .replace(/^-+|-+$/g, "");
 };
 
+const hasValidVariants = (variantsRaw) => {
+  if (!variantsRaw) return false;
+  try {
+    const parsed =
+      typeof variantsRaw === "string" ? JSON.parse(variantsRaw) : variantsRaw;
+    return Array.isArray(parsed) && parsed.length > 0;
+  } catch {
+    return false;
+  }
+};
+
 const ProductService = {
   getAll: async () => {
     return await ProductRepository.getAll();
   },
   create: async (productData, files) => {
-    if (!productData.name || !productData.price) {
-      throw new Error("El nombre y el precio son obligatorios");
+    const hasVariants = hasValidVariants(productData.variants);
+
+    if (!productData.name || (!productData.price && !hasVariants)) {
+      throw new Error(
+        "El nombre y al menos un precio general o una medida son obligatorios",
+      );
     }
     const slug = generateSlug(productData.name);
 
@@ -33,8 +48,12 @@ const ProductService = {
     return { id: productId, ...completeData };
   },
   update: async (id, productData, files) => {
-    if (!productData.name || !productData.price) {
-      throw new Error("El nombre y el precio son obligatorios");
+    const hasVariants = hasValidVariants(productData.variants);
+
+    if (!productData.name || (!productData.price && !hasVariants)) {
+      throw new Error(
+        "El nombre y al menos un precio general o una medida son obligatorios",
+      );
     }
     const slug = generateSlug(productData.name);
 

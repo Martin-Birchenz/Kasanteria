@@ -6,7 +6,7 @@ import "../styles/cart.css";
 
 const resolveImageUrl = (path) => {
   if (!path)
-    return "https://placehold.co/400x400/ede4d8/a0604a?text=Punto+%26+Trama";
+    return "https://placehold.co/400x400/ede4d8/a0604a?text=Nüdo+e+Hilarias";
   return path.startsWith("http") ? path : `${API_URL}${path}`;
 };
 
@@ -37,7 +37,7 @@ const Cart = () => {
     );
   }
 
-  const handleSendWhatsApp = (e) => {
+  const handleSendWhatsApp = async (e) => {
     e.preventDefault();
 
     if (!customerName.trim() || !phone.trim()) {
@@ -53,6 +53,29 @@ const Cart = () => {
       return;
     }
 
+    const finalTotal =
+      totalPrice + (deliveryMethod === "correo" ? shippingCost : 0);
+
+    // Registramos el pedido en la base de datos en segundo plano
+    try {
+      await fetch(`${API_URL}/orders`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          customer_name: customerName.trim(),
+          customer_phone: phone.trim(),
+          customer_address:
+            `${address} ${postalCode ? `(CP: ${postalCode})` : ""}`.trim(),
+          customer_notes: notes.trim(),
+          total_price: finalTotal,
+          payment_method: "whatsapp",
+          items: cart,
+        }),
+      });
+    } catch (err) {
+      console.error("No se pudo registrar la orden en DB:", err);
+    }
+
     const businessPhone = "5493435611122";
 
     const deliveryTexts = {
@@ -61,40 +84,42 @@ const Cart = () => {
       correo: `Envío por Correo Argentino ${postalCode ? `(CP: ${postalCode})` : ""}`,
     };
 
-    // Declaración e inicialización en un solo paso
-    let waMessage = ` *NUEVO PEDIDO - PUNTO & TRAMA*\n`;
+    let waMessage = `*NUEVO PEDIDO - NÜDO E HILARIAS*\n`;
     waMessage += `--------------------------------------\n`;
-    waMessage += ` *Cliente:* ${customerName.trim()}\n`;
+    waMessage += `*Cliente:* ${customerName.trim()}\n`;
     if (email && email.trim()) {
-      waMessage += ` *Email:* ${email.trim()}\n`;
+      waMessage += `*Email:* ${email.trim()}\n`;
     }
-    waMessage += ` *Teléfono:* ${phone.trim()}\n`;
-    waMessage += ` *Método de entrega:* ${deliveryTexts[deliveryMethod] || "A convenir"}\n`;
+    waMessage += `*Teléfono:* ${phone.trim()}\n`;
+    waMessage += `*Método de entrega:* ${deliveryTexts[deliveryMethod] || "A convenir"}\n`;
 
     if (address && address.trim()) {
-      waMessage += ` *Dirección:* ${address.trim()}\n`;
+      waMessage += `*Dirección:* ${address.trim()}\n`;
     }
     if (notes && notes.trim()) {
-      waMessage += ` *Notas:* ${notes.trim()}\n`;
+      waMessage += `*Notas:* ${notes.trim()}\n`;
     }
 
     waMessage += `--------------------------------------\n`;
-    waMessage += ` *DETALLE DEL PEDIDO:*\n`;
+    waMessage += `*DETALLE DEL PEDIDO:*\n`;
 
     cart.forEach((item, index) => {
       const unit = item.unit_type || "un";
+      const measureText = item.selectedMeasure
+        ? ` [Medida: ${item.selectedMeasure}]`
+        : "";
       const colorText =
         item.selectedColor && item.selectedColor !== "Único"
           ? ` [Color: ${item.selectedColor}]`
           : "";
       const subtotal = Number(item.price) * item.quantity;
-      waMessage += `${index + 1}. *${item.name}*${colorText}\n`;
+      waMessage += `${index + 1}. *${item.name}*${measureText}${colorText}\n`;
       waMessage += `   ↳ Cantidad: ${item.quantity} ${unit} | Subtotal: $${subtotal.toLocaleString("es-AR")}\n`;
     });
 
     waMessage += `--------------------------------------\n`;
-    waMessage += ` *TOTAL APROXIMADO:* $${(totalPrice + (deliveryMethod === "correo" ? shippingCost : 0)).toLocaleString("es-AR")}\n\n`;
-    waMessage += `_Hola! Quiero confirmar la disponibilidad de este pedido para coordinar el pago y entrega._`;
+    waMessage += `*TOTAL APROXIMADO:* $${finalTotal.toLocaleString("es-AR")}\n\n`;
+    waMessage += `_¡Hola! Quiero confirmar la disponibilidad de este pedido para coordinar el pago y entrega._`;
 
     const encodedMessage = encodeURIComponent(waMessage);
     const whatsappUrl = `https://wa.me/${businessPhone}?text=${encodedMessage}`;
@@ -110,9 +135,7 @@ const Cart = () => {
 
     try {
       setCalculatingShipping(true);
-      const res = await fetch(
-        `http://localhost:3000/shipping/calculate?cp=${postalCode}`,
-      );
+      const res = await fetch(`${API_URL}/shipping/calculate?cp=${postalCode}`);
       const data = await res.json();
 
       if (res.ok) {
@@ -149,25 +172,22 @@ const Cart = () => {
     }
 
     try {
-      const res = await fetch(
-        "http://localhost:3000/payments/create-preference",
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            customer: {
-              name: customerName,
-              email: email,
-              phone: phone,
-              address:
-                `${address} ${postalCode ? `(CP: ${postalCode})` : ""}`.trim(),
-              notes: notes,
-            },
-            items: cart,
-            shippingCost: deliveryMethod === "correo" ? shippingCost : 0,
-          }),
-        },
-      );
+      const res = await fetch(`${API_URL}/payments/create-preference`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          customer: {
+            name: customerName,
+            email: email,
+            phone: phone,
+            address:
+              `${address} ${postalCode ? `(CP: ${postalCode})` : ""}`.trim(),
+            notes: notes,
+          },
+          items: cart,
+          shippingCost: deliveryMethod === "correo" ? shippingCost : 0,
+        }),
+      });
 
       const data = await res.json();
       if (data.init_point) {
@@ -207,6 +227,11 @@ const Cart = () => {
 
                   <div className="cart-item-info">
                     <h3>{item.name}</h3>
+                    {item.selectedMeasure && (
+                      <span className="cart-item-color">
+                        Medida: {item.selectedMeasure}
+                      </span>
+                    )}
                     {item.selectedColor && item.selectedColor !== "Único" && (
                       <span className="cart-item-color">
                         Color: {item.selectedColor}
@@ -419,7 +444,7 @@ const Cart = () => {
                 </span>
               </div>
               <small className="summary-hint">
-                * El envío se abona o coordina directamente por WhatsApp según
+                - El envío se abona o coordina directamente por WhatsApp según
                 destino.
               </small>
             </div>

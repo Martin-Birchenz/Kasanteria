@@ -1,14 +1,13 @@
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
-import { getProductById } from "../services/api.js";
+import { getProductById, API_URL } from "../services/api.js";
 import { Loader } from "../components/Loader.jsx";
 import { useCart } from "../context/CartContext.jsx";
 import "../styles/productDetail.css";
-import { API_URL } from "../services/api.js";
 
 const resolveImageUrl = (path) => {
   if (!path)
-    return "https://placehold.co/500x500/ede4d8/a0604a?text=Punto+%26+Trama";
+    return "https://placehold.co/500x500/ede4d8/a0604a?text=Nüdo+e+Hilarias";
   return path.startsWith("http") ? path : `${API_URL}${path}`;
 };
 
@@ -20,6 +19,7 @@ export const ProductDetail = () => {
   const [loading, setLoading] = useState(true);
   const [selectedImage, setSelectedImage] = useState("");
   const [quantity, setQuantity] = useState(1);
+  const [selectedVariant, setSelectedVariant] = useState(null);
   const [selectedColor, setSelectedColor] = useState("");
   const [error, setError] = useState(null);
   const [addedMessage, setAddedMessage] = useState(false);
@@ -31,6 +31,7 @@ export const ProductDetail = () => {
         const data = await getProductById(id);
         setProduct(data);
 
+        // Imagen principal
         if (data.images && data.images.length > 0) {
           const primary =
             data.images.find((img) => img.is_primary === 1) || data.images[0];
@@ -38,9 +39,25 @@ export const ProductDetail = () => {
         } else if (data.image_path) {
           setSelectedImage(resolveImageUrl(data.image_path));
         }
-      } catch (error) {
-        console.error(error);
-        setError(error);
+
+        // Preseleccionar primera medida si tiene variantes
+        if (Array.isArray(data.variants) && data.variants.length > 0) {
+          const firstAvailable =
+            data.variants.find((v) => Number(v.stock) > 0) || data.variants[0];
+          setSelectedVariant(firstAvailable);
+        } else {
+          setSelectedVariant(null);
+        }
+
+        // Preseleccionar primer color si tiene colores estructurados
+        if (Array.isArray(data.colors) && data.colors.length > 0) {
+          setSelectedColor(data.colors[0].name);
+        } else {
+          setSelectedColor("");
+        }
+      } catch (err) {
+        console.error(err);
+        setError(err);
       } finally {
         setLoading(false);
       }
@@ -64,29 +81,70 @@ export const ProductDetail = () => {
     );
   }
 
-  const colorOptions = product.description?.toLowerCase().includes("colores:")
-    ? product.description
-        .split(/colores:/i)[1]
-        ?.split(".")[0]
-        .split(",")
-        .map((c) => c.trim())
-        .filter(Boolean)
-    : [];
+  const hasVariants =
+    Array.isArray(product.variants) && product.variants.length > 0;
+
+  // Precio y stock activos según si hay una medida seleccionada o es producto simple
+  const activePrice =
+    hasVariants && selectedVariant
+      ? Number(selectedVariant.price)
+      : Number(product.price);
+
+  const activeStock =
+    hasVariants && selectedVariant
+      ? Number(selectedVariant.stock)
+      : Number(product.stock);
+
+  // Colores estructurados (nuevo sistema) o fallback desde descripción (productos anteriores)
+  const structuredColors =
+    Array.isArray(product.colors) && product.colors.length > 0
+      ? product.colors
+      : [];
+
+  const legacyColors =
+    structuredColors.length === 0 &&
+    product.description?.toLowerCase().includes("colores:")
+      ? product.description
+          .split(/colores:/i)[1]
+          ?.split(".")[0]
+          .split(",")
+          .map((c) => ({ name: c.trim(), hex: null }))
+          .filter((c) => c.name)
+      : [];
+
+  const colorOptions =
+    structuredColors.length > 0 ? structuredColors : legacyColors;
+
+  const handleSelectVariant = (variant) => {
+    setSelectedVariant(variant);
+    setQuantity(1); // Reiniciar cantidad al cambiar de medida para no exceder stock
+  };
 
   const handleQuantityChange = (delta) => {
     const nextVal = quantity + delta;
-    if (nextVal >= 1 && nextVal <= product.stock) {
+    if (nextVal >= 1 && nextVal <= activeStock) {
       setQuantity(nextVal);
     }
   };
 
   const handleAdd = () => {
-    addToCart(product, quantity, selectedColor);
+    if (activeStock <= 0) return;
+
+    // Armamos el producto con el precio y medida elegidos para el carrito
+    const itemToAdd = {
+      ...product,
+      price: activePrice,
+      stock: activeStock,
+      selectedMeasure: selectedVariant ? selectedVariant.measure : null,
+      variantId: selectedVariant ? selectedVariant.idvariant : null,
+    };
+
+    addToCart(itemToAdd, quantity, selectedColor, selectedVariant?.measure);
     setAddedMessage(true);
     setTimeout(() => setAddedMessage(false), 2500);
   };
 
-  const isLowStock = product.stock <= (product.min_stock || 5);
+  const isLowStock = activeStock > 0 && activeStock <= (product.min_stock || 5);
 
   return (
     <main className="product-detail-container">
@@ -101,7 +159,7 @@ export const ProductDetail = () => {
             <img
               src={
                 selectedImage ||
-                "https://placehold.co/500x500/ede4d8/a0604a?text=Punto+%26+Trama"
+                "https://placehold.co/500x500/ede4d8/a0604a?text=Nüdo+e+Hilarias"
               }
               alt={product.name}
             />
@@ -138,7 +196,7 @@ export const ProductDetail = () => {
 
           <div className="detail-price-box">
             <span className="detail-price">
-              ${Number(product.price).toLocaleString("es-AR")}
+              ${activePrice.toLocaleString("es-AR")}
             </span>
             <span className="detail-unit">
               por {product.unit_type || "unidad"}
@@ -146,31 +204,83 @@ export const ProductDetail = () => {
           </div>
 
           <div className="detail-stock-status">
-            {product.stock > 0 ? (
+            {activeStock > 0 ? (
               <span
                 className={`stock-pill ${isLowStock ? "low" : "available"}`}
               >
                 {isLowStock
-                  ? `¡Últimas ${product.stock} unidades en stock!`
-                  : `Disponible: ${product.stock} ${product.unit_type || "unidades"}`}
+                  ? `¡Últimas ${activeStock} ${product.unit_type || "unidades"} en stock!`
+                  : `Disponible: ${activeStock} ${product.unit_type || "unidades"}`}
               </span>
             ) : (
               <span className="stock-pill out">Sin stock por el momento</span>
             )}
           </div>
 
+          {/* SELECTOR DE MEDIDAS (Si el producto tiene variantes) */}
+          {hasVariants && (
+            <div className="detail-option-group">
+              <label>
+                Medida:{" "}
+                {selectedVariant && <strong>{selectedVariant.measure}</strong>}
+              </label>
+              <div className="color-pills">
+                {product.variants.map((variant) => {
+                  const isSelected =
+                    selectedVariant?.idvariant === variant.idvariant;
+                  const outOfStock = Number(variant.stock) <= 0;
+                  return (
+                    <button
+                      key={variant.idvariant}
+                      type="button"
+                      className={`color-pill ${isSelected ? "selected" : ""}`}
+                      onClick={() => handleSelectVariant(variant)}
+                      style={{
+                        opacity: outOfStock ? 0.5 : 1,
+                        textDecoration: outOfStock ? "line-through" : "none",
+                      }}
+                    >
+                      {variant.measure}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* SELECTOR DE COLORES */}
           {colorOptions.length > 0 && (
             <div className="detail-option-group">
-              <label>Color disponible:</label>
+              <label>
+                Color: {selectedColor && <strong>{selectedColor}</strong>}
+              </label>
               <div className="color-pills">
                 {colorOptions.map((col, idx) => (
                   <button
                     key={idx}
                     type="button"
-                    className={`color-pill ${selectedColor === col ? "selected" : ""}`}
-                    onClick={() => setSelectedColor(col)}
+                    className={`color-pill ${selectedColor === col.name ? "selected" : ""}`}
+                    onClick={() => setSelectedColor(col.name)}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "0.45rem",
+                    }}
                   >
-                    {col}
+                    {col.hex && (
+                      <span
+                        style={{
+                          width: "14px",
+                          height: "14px",
+                          borderRadius: "50%",
+                          backgroundColor: col.hex,
+                          border: "1px solid rgba(0,0,0,0.25)",
+                          display: "inline-block",
+                          flexShrink: 0,
+                        }}
+                      />
+                    )}
+                    {col.name}
                   </button>
                 ))}
               </div>
@@ -183,7 +293,7 @@ export const ProductDetail = () => {
               <button
                 type="button"
                 onClick={() => handleQuantityChange(-1)}
-                disabled={quantity <= 1 || product.stock <= 0}
+                disabled={quantity <= 1 || activeStock <= 0}
               >
                 -
               </button>
@@ -191,7 +301,7 @@ export const ProductDetail = () => {
               <button
                 type="button"
                 onClick={() => handleQuantityChange(1)}
-                disabled={quantity >= product.stock || product.stock <= 0}
+                disabled={quantity >= activeStock || activeStock <= 0}
               >
                 +
               </button>
@@ -202,9 +312,9 @@ export const ProductDetail = () => {
             <button
               className="btn-detail-add"
               onClick={handleAdd}
-              disabled={product.stock <= 0}
+              disabled={activeStock <= 0}
             >
-              {product.stock > 0 ? "Añadir al Carrito" : "Agotado"}
+              {activeStock > 0 ? "Añadir al Carrito" : "Agotado"}
             </button>
             {addedMessage && (
               <span className="cart-feedback-pill">¡Agregado al carrito!</span>

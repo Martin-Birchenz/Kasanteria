@@ -1,45 +1,71 @@
 :root {
-  --primary: #a0604a;
+  /* Paleta Taller Artesanal */
+  --primary: #9e5a44;
+  --primary-dark: #7e4432;
   --primary-light: #c9917a;
-  --secondary: #6b7c5c;
-  --secondary-dark: #3e4e32;
-  --bg: #f9f4ee;
-  --bg-soft: #ede4d8;
-  --text: #2d2d2d;
-  --text-soft: #7a6e66;
+  --primary-tint: #f5ebe6;
 
+  --secondary: #5e7153;
+  --secondary-dark: #3f4e37;
+  --secondary-tint: #edf1eb;
+
+  --bg: #faf7f2;
+  --bg-soft: #f0e8dc;
+  --surface: #ffffff;
+  --border: #e5dcd0;
+
+  --text: #2a2421;
+  --text-soft: #6e6259;
+
+  /* Tipografías */
+  --font-serif: "Cormorant Garamond", Georgia, serif;
   --font-main: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
-  --border-radius: 8px;
-  --transition: all 0.25s ease-in-out;
-  --max-width: 1200px;
+
+  /* Radios y Sombras */
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  --radius-pill: 999px;
+
+  --shadow-sm: 0 2px 8px rgba(42, 36, 33, 0.04);
+  --shadow-md: 0 8px 24px rgba(42, 36, 33, 0.07);
+  --shadow-lg: 0 16px 36px rgba(42, 36, 33, 0.12);
+
+  --transition: all 0.25s cubic-bezier(0.25, 0.8, 0.25, 1);
+  --max-width: 1240px;
 }
 
-html,
-body {
-  height: 100%;
-}
-
-#root > div,
-.app-layout,
-.layout-container {
-  display: flex;
-  flex-direction: column;
-  min-height: 100vh;
-  width: 100%;
-}
-
-* {
+*,
+*::before,
+*::after {
   margin: 0;
   padding: 0;
   box-sizing: border-box;
 }
 
+html {
+  scroll-behavior: smooth;
+  height: 100%;
+}
+
 body {
+  height: 100%;
   font-family: var(--font-main);
   line-height: 1.6;
   color: var(--text);
   background-color: var(--bg);
   -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+h1,
+h2,
+.editorial-title {
+  font-family: var(--font-serif);
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--text);
+  letter-spacing: -0.01em;
 }
 
 a {
@@ -52,6 +78,7 @@ button {
   border: none;
   outline: none;
   font-family: inherit;
+  background: transparent;
 }
 
 img {
@@ -60,16 +87,20 @@ img {
   display: block;
 }
 
-.container {
-  max-width: var(--max-width);
-  margin: 0 auto;
-  width: 90%;
-}
-
-#root {
+#root,
+#root > div,
+.app-layout,
+.layout-container {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
+  width: 100%;
+}
+
+.container {
+  max-width: var(--max-width);
+  margin: 0 auto;
+  width: 92%;
 }
 
 main,

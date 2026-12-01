@@ -1,14 +1,13 @@
 import { useEffect, useState, useMemo } from "react";
-import { getProducts, getCategories } from "../services/api.js";
+import { getProducts, getCategories, API_URL } from "../services/api.js";
 import { useCart } from "../context/CartContext.jsx";
-import "../styles/catalog.css";
 import { Link } from "react-router-dom";
-import { API_URL } from "../services/api.js";
 import { Loader } from "../components/Loader.jsx";
+import "../styles/catalog.css";
 
 const resolveImageUrl = (path) => {
   if (!path)
-    return "https://placehold.co/400x400/ede4d8/a0604a?text=Punto+%26+Trama";
+    return "https://placehold.co/400x400/ede4d8/9e5a44?text=Nüdo+e+Hilarias";
   return path.startsWith("http") ? path : `${API_URL}${path}`;
 };
 
@@ -40,8 +39,8 @@ const Catalog = () => {
 
         setProducts(visibleProducts);
         setCategories(categoriesData || []);
-      } catch (error) {
-        setError(error.message || "Error al cargar los productos");
+      } catch (err) {
+        setError(err.message || "Error al cargar los productos");
       } finally {
         setIsLoading(false);
       }
@@ -59,7 +58,11 @@ const Catalog = () => {
             .includes(searchTerm.toLocaleLowerCase()) ||
           product.description
             ?.toLowerCase()
+            .includes(searchTerm.toLocaleLowerCase()) ||
+          product.subcategory_name
+            ?.toLowerCase()
             .includes(searchTerm.toLocaleLowerCase());
+
         const matchesCategory =
           selectedCategory === "all" ||
           String(product.category_id) === String(selectedCategory);
@@ -81,21 +84,29 @@ const Catalog = () => {
   }
 
   return (
-    <div className="catalog-container">
+    <main className="catalog-container">
       <header className="catalog-header">
-        <h1>Catálogo de productos</h1>
-        <p>Insumos seleccionado para tus proyectos de tejido y mercería</p>
+        <span className="catalog-kicker">Colección Completa</span>
+        <h1>Catálogo de Productos</h1>
+        <p>
+          Insumos seleccionados para tus proyectos de tejido, costura y mercería
+        </p>
       </header>
+
       <div className="filters-bar">
         <div className="search-box">
           <input
             type="text"
-            placeholder="Buscar por nombre o material..."
+            placeholder="Buscar por nombre, material o rubro..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />
           {searchTerm && (
-            <button className="clear-search" onClick={() => setSearchTerm("")}>
+            <button
+              type="button"
+              className="clear-search"
+              onClick={() => setSearchTerm("")}
+            >
               ✕
             </button>
           )}
@@ -125,21 +136,37 @@ const Catalog = () => {
             onChange={(e) => setSortBy(e.target.value)}
             className="filter-select"
           >
-            <option value="default">Ordenar por: Destacados</option>
+            <option value="default">Ordenar: Destacados</option>
             <option value="price-asc">Precio: Menor a Mayor</option>
             <option value="price-desc">Precio: Mayor a Menor</option>
           </select>
         </div>
       </div>
+
       <div className="results-count">
-        Mostrando {filteredProducts.length}{" "}
-        {filteredProducts.length === 1 ? "producto" : "productos"}
+        <span>
+          Mostrando <strong>{filteredProducts.length}</strong>{" "}
+          {filteredProducts.length === 1 ? "producto" : "productos"}
+        </span>
+        {(searchTerm || selectedCategory !== "all") && (
+          <button
+            type="button"
+            className="btn-clear-filters"
+            onClick={() => {
+              setSearchTerm("");
+              setSelectedCategory("all");
+            }}
+          >
+            Limpiar filtros ✕
+          </button>
+        )}
       </div>
+
       {filteredProducts.length === 0 ? (
         <div className="empty-catalog">
           <h3>No encontramos productos 🧶</h3>
           <p>
-            Prueba con otros términos de búsqueda o selecciona otra categoría.
+            Probá con otros términos de búsqueda o seleccioná otra categoría.
           </p>
         </div>
       ) : (
@@ -147,37 +174,21 @@ const Catalog = () => {
           {filteredProducts.map((product) => {
             const id = product.idproducts || product.id;
             const img = resolveImageUrl(product.image_path);
+            const hasVariants =
+              Array.isArray(product.variants) && product.variants.length > 0;
+            const hasColors =
+              Array.isArray(product.colors) && product.colors.length > 0;
+            const requiresSelection = hasVariants || hasColors;
 
             return (
               <article key={id} className="product-card">
-                <div
-                  className="product-image-wrap"
-                  style={{ position: "relative" }}
-                >
+                <div className="product-image-wrap">
                   <Link to={`/productos/${id}`}>
                     <img src={img} alt={product.name} loading="lazy" />
                   </Link>
 
                   {product.is_featured === 1 && (
-                    <span
-                      className="badge-featured"
-                      style={{
-                        position: "absolute",
-                        top: "8px",
-                        left: "8px",
-                        backgroundColor: "var(--primary, #a0604a)",
-                        color: "#ffffff",
-                        fontSize: "0.72rem",
-                        fontWeight: "700",
-                        padding: "3px 8px",
-                        borderRadius: "4px",
-                        letterSpacing: "0.03em",
-                        zIndex: 2,
-                        boxShadow: "0 2px 6px rgba(0,0,0,0.15)",
-                      }}
-                    >
-                      Destacado ★
-                    </span>
+                    <span className="badge-featured">Destacado ★</span>
                   )}
 
                   {product.stock <= 0 && (
@@ -186,21 +197,66 @@ const Catalog = () => {
                 </div>
 
                 <div className="product-info">
-                  <Link to={`/productos/${id}`}>
+                  <div className="product-meta-top">
+                    <span>{product.subcategory_name || "Mercería"}</span>
+                    {hasVariants && (
+                      <span className="variants-pill">
+                        {product.variants.length} medidas
+                      </span>
+                    )}
+                  </div>
+
+                  <Link to={`/productos/${id}`} className="product-title-link">
                     <h3>{product.name}</h3>
                   </Link>
-                  <p className="product-description">{product.description}</p>
+
+                  {hasColors && (
+                    <div className="catalog-color-dots">
+                      {product.colors.slice(0, 6).map((c, idx) => (
+                        <span
+                          key={idx}
+                          className="catalog-dot"
+                          style={{ backgroundColor: c.hex }}
+                          title={c.name}
+                        />
+                      ))}
+                      {product.colors.length > 6 && (
+                        <span className="catalog-dot-more">
+                          +{product.colors.length - 6}
+                        </span>
+                      )}
+                    </div>
+                  )}
+
                   <div className="product-bottom">
-                    <span className="product-price">
-                      ${Number(product.price).toLocaleString("es-AR")}
-                    </span>
-                    <button
-                      className="btn-add"
-                      onClick={() => addToCart(product)}
-                      disabled={product.stock <= 0}
-                    >
-                      {product.stock > 0 ? "Agregar" : "Agotado"}
-                    </button>
+                    <div className="price-column">
+                      {hasVariants && (
+                        <span className="price-from-label">Desde</span>
+                      )}
+                      <div>
+                        <span className="product-price">
+                          ${Number(product.price).toLocaleString("es-AR")}
+                        </span>
+                        <span className="product-unit">
+                          /{product.unit_type || "un"}
+                        </span>
+                      </div>
+                    </div>
+
+                    {requiresSelection ? (
+                      <Link to={`/productos/${id}`} className="btn-select-opt">
+                        Elegir
+                      </Link>
+                    ) : (
+                      <button
+                        type="button"
+                        className="btn-add"
+                        onClick={() => addToCart(product, 1)}
+                        disabled={product.stock <= 0}
+                      >
+                        {product.stock > 0 ? "Añadir +" : "Agotado"}
+                      </button>
+                    )}
                   </div>
                 </div>
               </article>
@@ -208,7 +264,7 @@ const Catalog = () => {
           })}
         </div>
       )}
-    </div>
+    </main>
   );
 };
 

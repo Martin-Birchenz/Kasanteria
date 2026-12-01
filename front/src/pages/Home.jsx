@@ -6,14 +6,14 @@ import {
   getSubcategories,
   getProducts,
   getFeatured,
+  API_URL,
 } from "../services/api";
 import { Loader } from "../components/Loader.jsx";
 import "../styles/shopFlow.css";
-import { API_URL } from "../services/api.js";
 
 const resolveImageUrl = (path) => {
   if (!path)
-    return "https://placehold.co/400x400/ede4d8/a0604a?text=Punto+%26+Trama";
+    return "https://placehold.co/400x400/ede4d8/9e5a44?text=Nüdo+e+Hilarias";
   return path.startsWith("http") ? path : `${API_URL}${path}`;
 };
 
@@ -28,14 +28,15 @@ export const Home = () => {
 
   const [selectedCatId, setSelectedCatId] = useState("all");
   const [selectedSubId, setSelectedSubId] = useState("all");
+  const [searchQuery, setSearchQuery] = useState("");
 
-  const subcatSectionRef = useRef(null);
+  const catalogSectionRef = useRef(null);
 
   useEffect(() => {
     const fetchInitialData = async () => {
       try {
         setLoading(true);
-        const [cats, subs, prods, featured] = await Promise.all([
+        const [cats, subs, prods, featuredData] = await Promise.all([
           getCategories(),
           getSubcategories(),
           getProducts(),
@@ -44,7 +45,7 @@ export const Home = () => {
         setCategories(cats);
         setSubcategories(subs);
         setProducts(prods.filter((p) => p.is_active === 1));
-        setFeatured(featured.filter((p) => p.is_active === 1));
+        setFeatured(featuredData.filter((p) => p.is_active === 1));
       } catch (error) {
         console.error("Error al obtener los datos iniciales", error);
       } finally {
@@ -60,11 +61,11 @@ export const Home = () => {
 
     if (catId !== "all") {
       setTimeout(() => {
-        subcatSectionRef.current?.scrollIntoView({
+        catalogSectionRef.current?.scrollIntoView({
           behavior: "smooth",
           block: "start",
         });
-      }, 120);
+      }, 100);
     }
   };
 
@@ -76,6 +77,16 @@ export const Home = () => {
         );
 
   const filteredProducts = products.filter((prod) => {
+    const matchesSearch =
+      !searchQuery.trim() ||
+      prod.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (prod.subcategory_name &&
+        prod.subcategory_name
+          .toLowerCase()
+          .includes(searchQuery.toLowerCase()));
+
+    if (!matchesSearch) return false;
+
     if (selectedCatId === "all") return true;
     if (selectedSubId === "all") {
       const allowedSubs = activeSubcategories.map((s) =>
@@ -89,90 +100,169 @@ export const Home = () => {
   if (loading) {
     return (
       <div className="home-loader-wrap">
-        <Loader message="Abriendo el taller de Punto & Trama..." />
+        <Loader message="Abriendo el taller de Nüdo e Hilarias..." />
       </div>
     );
   }
 
+  const renderProductCard = (p, keyPrefix = "") => {
+    const id = p.idproducts || p.id;
+    const img = resolveImageUrl(p.image_path);
+    const hasVariants = Array.isArray(p.variants) && p.variants.length > 0;
+    const hasColors = Array.isArray(p.colors) && p.colors.length > 0;
+    const requiresSelection = hasVariants || hasColors;
+    const isLowStock = p.stock > 0 && p.stock <= (p.min_stock || 5);
+
+    return (
+      <article key={`${keyPrefix}${id}`} className="artisan-product-card">
+        <div className="card-media">
+          <Link to={`/productos/${id}`}>
+            <img src={img} alt={p.name} loading="lazy" />
+          </Link>
+          {p.stock <= 0 && <span className="card-badge out">Agotado</span>}
+          {isLowStock && <span className="card-badge low">Últimas piezas</span>}
+        </div>
+
+        <div className="card-body">
+          <div className="card-meta-line">
+            <span>{p.subcategory_name || "Mercería"}</span>
+            {hasVariants && (
+              <span className="variants-tag">{p.variants.length} medidas</span>
+            )}
+          </div>
+
+          <Link to={`/productos/${id}`} className="card-title">
+            {p.name}
+          </Link>
+
+          {hasColors && (
+            <div className="card-color-dots" title="Colores disponibles">
+              {p.colors.slice(0, 6).map((c, idx) => (
+                <span
+                  key={idx}
+                  className="color-dot"
+                  style={{ backgroundColor: c.hex }}
+                  title={c.name}
+                />
+              ))}
+              {p.colors.length > 6 && (
+                <span className="color-dot-more">+{p.colors.length - 6}</span>
+              )}
+            </div>
+          )}
+
+          <div className="card-pricing-block">
+            <div className="price-stack">
+              {hasVariants && <span className="price-from">Desde</span>}
+              <div>
+                <span className="price-main">
+                  ${Number(p.price).toLocaleString("es-AR")}
+                </span>
+                <span className="price-unit-tag">/{p.unit_type || "un"}</span>
+              </div>
+            </div>
+
+            {requiresSelection ? (
+              <Link to={`/productos/${id}`} className="btn-editorial-select">
+                Elegir
+              </Link>
+            ) : (
+              <button
+                type="button"
+                className="btn-editorial-add"
+                onClick={() => addToCart(p, 1)}
+                disabled={p.stock <= 0}
+              >
+                {p.stock > 0 ? "Añadir +" : "Sin stock"}
+              </button>
+            )}
+          </div>
+        </div>
+      </article>
+    );
+  };
+
   return (
     <main className="shop-main-container">
+      {/* HERO EDITORIAL */}
       <section className="atelier-hero">
         <div className="hero-manifesto">
-          <span className="hero-tagline">Mercería & telas</span>
+          <span className="hero-tagline">Mercería, Telas &amp; Hilados</span>
           <h1 className="hero-title">
             Materia noble para <em>creaciones</em> que perduran.
           </h1>
           <p className="hero-description">
-            Hilados, corte de telas por medida, y todo en mercería. Enviamos a
-            todo el país desde nuestro negocio.
+            Hilados seleccionados, corte de telas por medida y todos los insumos
+            de mercería para tus proyectos textiles. Envíos a todo el país.
           </p>
+          <div className="hero-cta-row">
+            <a href="#catalogo" className="btn-hero-primary">
+              Explorar Catálogo
+            </a>
+            <a
+              href="https://wa.me/5493435611122"
+              target="_blank"
+              rel="noreferrer"
+              className="btn-hero-secondary"
+            >
+              Asesoramiento WhatsApp
+            </a>
+          </div>
         </div>
 
         <aside className="hero-workshop-card">
-          <span className="workshop-label">Atención de Taller</span>
+          <div className="workshop-card-badge">Atención Personalizada</div>
+          <h3>¿Buscás un corte o color especial?</h3>
           <p>
-            ¿Buscás un metraje especial o asesoramiento de grosores? Cortamos
-            telas y pesamos lanas a medida.
+            Cortamos telas y pesamos lanas a medida. Escribinos directamente y
+            te asesoramos sobre grosores, tonos y disponibilidad en el local.
           </p>
-          <a
-            href="https://wa.me/5493435611122"
-            target="_blank"
-            rel="noreferrer"
-            className="btn-editorial-add"
-            style={{ textAlign: "center", textDecoration: "none" }}
-          >
-            Consultar por WhatsApp
-          </a>
+          <div className="workshop-perks">
+            <span>✓ Retiro sin cargo en taller</span>
+            <span>✓ Envíos por Correo Argentino</span>
+          </div>
         </aside>
       </section>
 
+      {/* PIEZAS DESTACADAS */}
       {featured.length > 0 && (
-        <section className="featured-section" style={{ margin: "2rem 0" }}>
+        <section className="featured-section">
           <div className="section-editorial-header">
-            <h2>Piezas Destacadas</h2>
-            <span>Selección especial del negocio</span>
+            <div>
+              <span className="section-kicker">Curaduría del taller</span>
+              <h2>Piezas Destacadas</h2>
+            </div>
+            <Link to="/productos" className="link-see-all">
+              Ver todo el catálogo →
+            </Link>
           </div>
           <div className="shop-products-grid">
-            {featured.map((p) => {
-              const id = p.idproducts || p.id;
-              const img = resolveImageUrl(p.image_path);
-
-              return (
-                <article key={`feat-${id}`} className="artisan-product-card">
-                  <div className="card-media">
-                    <Link to={`/productos/${id}`}>
-                      <img src={img} alt={p.name} loading="lazy" />
-                    </Link>
-                  </div>
-                  <div className="card-body">
-                    <Link to={`/productos/${id}`} className="card-title">
-                      {p.name}
-                    </Link>
-                    <div className="card-pricing-block">
-                      <span className="price-main">
-                        ${Number(p.price).toLocaleString("es-AR")}
-                      </span>
-                      <button
-                        type="button"
-                        className="btn-editorial-add"
-                        onClick={() => addToCart(p, 1)}
-                        disabled={p.stock <= 0}
-                      >
-                        Añadir +
-                      </button>
-                    </div>
-                  </div>
-                </article>
-              );
-            })}
+            {featured.map((p) => renderProductCard(p, "feat-"))}
           </div>
         </section>
       )}
 
-      <section className="swatch-nav-section">
+      {/* NAVEGACIÓN POR RUBROS + BUSCADOR */}
+      <section
+        id="catalogo"
+        ref={catalogSectionRef}
+        className="swatch-nav-section"
+      >
         <div className="section-editorial-header">
-          <h2>Catálogo de Rubros</h2>
-          <span>{filteredProducts.length} productos listados</span>
+          <div>
+            <span className="section-kicker">Explorá por categoría</span>
+            <h2>Catálogo de Rubros</h2>
+          </div>
+
+          <div className="catalog-search-box">
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Buscar cintas, hilos, telas, botones..."
+              aria-label="Buscar productos"
+            />
+          </div>
         </div>
 
         <div className="swatches-grid">
@@ -182,8 +272,8 @@ export const Home = () => {
             onClick={() => handleSelectCategory("all")}
           >
             <span className="swatch-index">00</span>
-            <strong className="swatch-name">Todo el Atelier</strong>
-            <span className="swatch-count">Ver colección completa</span>
+            <strong className="swatch-name">Todo el Taller</strong>
+            <span className="swatch-count">{products.length} artículos</span>
           </button>
 
           {categories.map((cat, idx) => {
@@ -202,7 +292,9 @@ export const Home = () => {
                 className={`swatch-card-btn ${String(selectedCatId) === String(id) ? "active" : ""}`}
                 onClick={() => handleSelectCategory(id)}
               >
-                <span className="swatch-index">0{idx + 1}</span>
+                <span className="swatch-index">
+                  {String(idx + 1).padStart(2, "0")}
+                </span>
                 <strong className="swatch-name">{cat.name}</strong>
                 <span className="swatch-count">{count} artículos</span>
               </button>
@@ -211,23 +303,13 @@ export const Home = () => {
         </div>
 
         {activeSubcategories.length > 0 && (
-          <div
-            ref={subcatSectionRef}
-            style={{
-              display: "flex",
-              gap: "0.8rem",
-              marginTop: "4rem",
-              paddingTop: "4rem",
-              flexWrap: "wrap",
-              scrollMarginTop: "4rem",
-            }}
-          >
+          <div className="subcat-pills-track">
             <button
               type="button"
-              className={`btn-editorial-add ${selectedSubId === "all" ? "active" : ""}`}
+              className={`subcat-pill ${selectedSubId === "all" ? "active" : ""}`}
               onClick={() => setSelectedSubId("all")}
             >
-              Ver todo el rubro
+              Todos en este rubro
             </button>
             {activeSubcategories.map((sub) => {
               const subId = sub.idsubcategories || sub.id;
@@ -235,17 +317,7 @@ export const Home = () => {
                 <button
                   key={subId}
                   type="button"
-                  className={`btn-editorial-add ${String(selectedSubId) === String(subId) ? "active" : ""}`}
-                  style={{
-                    backgroundColor:
-                      String(selectedSubId) === String(subId)
-                        ? "var(--secondary)"
-                        : "transparent",
-                    color:
-                      String(selectedSubId) === String(subId)
-                        ? "#ffffff"
-                        : "var(--secondary-dark)",
-                  }}
+                  className={`subcat-pill ${String(selectedSubId) === String(subId) ? "active" : ""}`}
                   onClick={() => setSelectedSubId(subId)}
                 >
                   {sub.name}
@@ -256,56 +328,51 @@ export const Home = () => {
         )}
       </section>
 
-      <section className="shop-products-grid">
-        {filteredProducts.map((p) => {
-          const id = p.idproducts || p.id;
-          const img = resolveImageUrl(p.image_path);
+      {/* GRILLA DE PRODUCTOS */}
+      <section className="catalog-results-section">
+        <div className="results-bar">
+          <span>
+            Mostrando <strong>{filteredProducts.length}</strong>{" "}
+            {filteredProducts.length === 1 ? "producto" : "productos"}
+          </span>
+          {(selectedCatId !== "all" || searchQuery) && (
+            <button
+              type="button"
+              className="btn-reset-filters"
+              onClick={() => {
+                setSelectedCatId("all");
+                setSelectedSubId("all");
+                setSearchQuery("");
+              }}
+            >
+              Limpiar filtros ✕
+            </button>
+          )}
+        </div>
 
-          return (
-            <article key={id} className="artisan-product-card">
-              <div className="card-media">
-                <Link to={`/productos/${id}`}>
-                  <img src={img} alt={p.name} loading="lazy" />
-                </Link>
-              </div>
-
-              <div className="card-body">
-                <div className="card-meta-line">
-                  <span>{p.subcategory_name || "Taller"}</span>
-                  {p.stock <= (p.min_stock || 5) && p.stock > 0 && (
-                    <span style={{ color: "var(--primary)" }}>
-                      Últimas piezas
-                    </span>
-                  )}
-                </div>
-
-                <Link to={`/productos/${id}`} className="card-title">
-                  {p.name}
-                </Link>
-
-                <div className="card-pricing-block">
-                  <div>
-                    <span className="price-main">
-                      ${Number(p.price).toLocaleString("es-AR")}
-                    </span>
-                    <span className="price-unit-tag">
-                      /{p.unit_type || "un"}
-                    </span>
-                  </div>
-
-                  <button
-                    type="button"
-                    className="btn-editorial-add"
-                    onClick={() => addToCart(p, 1)}
-                    disabled={p.stock <= 0}
-                  >
-                    {p.stock > 0 ? "Añadir +" : "Agotado"}
-                  </button>
-                </div>
-              </div>
-            </article>
-          );
-        })}
+        {filteredProducts.length === 0 ? (
+          <div className="empty-catalog-box">
+            <h3>No encontramos productos con ese filtro</h3>
+            <p>
+              Probá con otro término de búsqueda o explorá todos los rubros.
+            </p>
+            <button
+              type="button"
+              className="btn-hero-primary"
+              onClick={() => {
+                setSelectedCatId("all");
+                setSelectedSubId("all");
+                setSearchQuery("");
+              }}
+            >
+              Ver todo el catálogo
+            </button>
+          </div>
+        ) : (
+          <div className="shop-products-grid">
+            {filteredProducts.map((p) => renderProductCard(p))}
+          </div>
+        )}
       </section>
     </main>
   );

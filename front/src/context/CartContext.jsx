@@ -5,7 +5,7 @@ const CartContext = createContext();
 export const CartProvider = ({ children }) => {
   const [cart, setCart] = useState(() => {
     try {
-      const savedCart = localStorage.getItem("punto_trama_cart");
+      const savedCart = localStorage.getItem("nudo_hilarias_cart");
       if (!savedCart) return [];
       const parsed = JSON.parse(savedCart);
       return Array.isArray(parsed) ? parsed : [];
@@ -18,19 +18,32 @@ export const CartProvider = ({ children }) => {
   useEffect(() => {
     try {
       if (Array.isArray(cart)) {
-        localStorage.setItem("punto_trama_cart", JSON.stringify(cart));
+        localStorage.setItem("nudo_hilarias_cart", JSON.stringify(cart));
       }
     } catch (error) {
       console.error(error);
     }
   }, [cart]);
 
-  const addToCart = (product, quantity = 1, selectedColor = "") => {
+  const addToCart = (
+    product,
+    quantity = 1,
+    selectedColor = "",
+    selectedMeasure = "",
+  ) => {
     if (!product) return;
 
     const id = product.idproducts || product.id;
-    const itemKey = selectedColor ? `${id}-${selectedColor}` : `${id}`;
-    const qtyToAdd = Math.min(1, Number(quantity) || 1);
+    const measureVal = selectedMeasure || product.selectedMeasure || "";
+    const colorVal = selectedColor || "";
+
+    // Generamos una clave única que diferencia producto, medida y color
+    const keyParts = [id];
+    if (measureVal) keyParts.push(measureVal);
+    if (colorVal) keyParts.push(colorVal);
+    const itemKey = keyParts.join("-");
+
+    const qtyToAdd = Math.max(1, Number(quantity) || 1);
     const maxStock = Number(product.stock) || 0;
 
     setCart((prevCart) => {
@@ -38,6 +51,7 @@ export const CartProvider = ({ children }) => {
       const existingIndex = currentCart.findIndex(
         (item) => item.itemKey === itemKey,
       );
+
       if (existingIndex > -1) {
         return currentCart.map((item, idx) => {
           if (idx === existingIndex) {
@@ -50,6 +64,7 @@ export const CartProvider = ({ children }) => {
           return item;
         });
       }
+
       return [
         ...currentCart,
         {
@@ -57,7 +72,8 @@ export const CartProvider = ({ children }) => {
           idproducts: id,
           itemKey,
           quantity: maxStock > 0 ? Math.min(maxStock, qtyToAdd) : qtyToAdd,
-          selectedColor: selectedColor || "Único",
+          selectedColor: colorVal || "Único",
+          selectedMeasure: measureVal || null,
         },
       ];
     });

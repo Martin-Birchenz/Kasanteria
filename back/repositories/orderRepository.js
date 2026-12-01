@@ -33,13 +33,26 @@ const OrderRepository = {
         const prodId = item.idproducts || item.id;
         const qty = Number(item.quantity) || 1;
         const price = Number(item.price) || 0;
+        const selectedMeasure = item.selectedMeasure || null;
+        const selectedColor =
+          item.selectedColor && item.selectedColor !== "Único"
+            ? item.selectedColor
+            : null;
 
         await connection.query(
-          "INSERT INTO order_items (oi_order_id, oi_product_id, quantity, price_at_purchase) VALUES (?, ?, ?, ?)",
-          [orderId, prodId, qty, price],
+          "INSERT INTO order_items (oi_order_id, oi_product_id, quantity, price_at_purchase, selected_measure, selected_color) VALUES (?, ?, ?, ?, ?, ?)",
+          [orderId, prodId, qty, price, selectedMeasure, selectedColor],
         );
 
         if (paymentMethod === "whatsapp") {
+          // Si el ítem corresponde a una medida específica, descontamos en product_variants
+          if (selectedMeasure) {
+            await connection.query(
+              "UPDATE product_variants SET stock = GREATEST(0, stock - ?) WHERE product_id = ? AND measure = ?",
+              [qty, prodId, selectedMeasure],
+            );
+          }
+          // Descontamos también del stock total del producto padre
           await connection.query(
             "UPDATE products SET stock = GREATEST(0, stock - ?) WHERE idproducts = ?",
             [qty, prodId],
@@ -51,43 +64,43 @@ const OrderRepository = {
       return orderId;
     } catch (error) {
       await connection.rollback();
-
       throw error;
     } finally {
       connection.release();
     }
   },
-  getAll: async () => {
-    try {
-      const [rows] = await pool.query(
-        "SELECT * FROM orders ORDER BY idorders DESC",
-      );
 
-      return rows;
-    } catch (error) {
-      throw error;
-    }
+  getAll: async () => {
+    const [rows] = await pool.query(
+      "SELECT * FROM orders ORDER BY idorders DESC",
+    );
+    return rows;
   },
+
   getById: async (orderId) => {
     const [orders] = await pool.query(
       "SELECT * FROM orders WHERE idorders = ?",
       [orderId],
     );
     if (orders.length === 0) return null;
+
     const [items] = await pool.query(
       `SELECT 
-            oi.idorder_items, 
-            oi.quantity, 
-            oi.price_at_purchase, 
-            p.name, 
-            p.description 
-         FROM order_items oi 
-         JOIN products p ON oi.oi_product_id = p.idproducts 
-         WHERE oi.oi_order_id = ?`,
+         oi.idorder_items, 
+         oi.quantity, 
+         oi.price_at_purchase,
+         oi.selected_measure,
+         oi.selected_color,
+         p.name, 
+         p.description 
+       FROM order_items oi 
+       JOIN products p ON oi.oi_product_id = p.idproducts 
+       WHERE oi.oi_order_id = ?`,
       [orderId],
     );
     return { ...orders[0], items };
   },
+
   confirmPayment: async (orderId, paymentId) => {
     const connection = await pool.getConnection();
 
@@ -106,10 +119,16 @@ const OrderRepository = {
         [String(paymentId), orderId],
       );
       const [items] = await connection.query(
-        "SELECT oi_product_id, quantity FROM order_items WHERE oi_order_id = ?",
+        "SELECT oi_product_id, quantity, selected_measure FROM order_items WHERE oi_order_id = ?",
         [orderId],
       );
       for (const item of items) {
+        if (item.selected_measure) {
+          await connection.query(
+            "UPDATE product_variants SET stock = GREATEST(0, stock - ?) WHERE product_id = ? AND measure = ?",
+            [item.quantity, item.oi_product_id, item.selected_measure],
+          );
+        }
         await connection.query(
           "UPDATE products SET stock = GREATEST(0, stock - ?) WHERE idproducts = ?",
           [item.quantity, item.oi_product_id],
@@ -128,6 +147,7 @@ const OrderRepository = {
       connection.release();
     }
   },
+
   updateStatus: async (orderId, status) => {
     const [result] = await pool.query(
       "UPDATE orders SET status = ? WHERE idorders = ?",

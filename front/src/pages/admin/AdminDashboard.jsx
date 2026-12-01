@@ -16,9 +16,34 @@ import { Loader } from "../../components/Loader.jsx";
 import "../../styles/adminDashboard.css";
 import { API_URL } from "../../services/api.js";
 
+const PRESET_COLORS = [
+  { name: "Blanco", hex: "#FFFFFF" },
+  { name: "Negro", hex: "#1A1A1A" },
+  { name: "Crudo / Natural", hex: "#F5F0E6" },
+  { name: "Beige", hex: "#D8C3A5" },
+  { name: "Marrón", hex: "#6F4E37" },
+  { name: "Gris", hex: "#8E8E93" },
+  { name: "Rojo", hex: "#C81D25" },
+  { name: "Bordó", hex: "#6B0F1A" },
+  { name: "Coral", hex: "#FF6F61" },
+  { name: "Rosa", hex: "#F4A4B8" },
+  { name: "Fucsia", hex: "#D90368" },
+  { name: "Lila", hex: "#B39DDB" },
+  { name: "Violeta", hex: "#6A1B9A" },
+  { name: "Azul Marino", hex: "#1B263B" },
+  { name: "Azul Francia", hex: "#1D4ED8" },
+  { name: "Celeste", hex: "#7CC6FE" },
+  { name: "Verde Agua", hex: "#80CBC4" },
+  { name: "Verde Botella", hex: "#1B4332" },
+  { name: "Amarillo", hex: "#FACC15" },
+  { name: "Naranja", hex: "#F97316" },
+  { name: "Dorado", hex: "#D4AF37" },
+  { name: "Plateado", hex: "#C0C0C0" },
+];
+
 const resolveImageUrl = (path) => {
   if (!path)
-    return "https://placehold.co/400x400/ede4d8/a0604a?text=Punto+%26+Trama";
+    return "https://placehold.co/400x400/ede4d8/a0604a?text=Nüdo+e+Hilarias";
   return path.startsWith("http") ? path : `${API_URL}${path}`;
 };
 
@@ -46,6 +71,12 @@ export const AdminDashboard = () => {
   const [subcategoryId, setSubcategoryId] = useState("");
   const [images, setImages] = useState([]);
   const [imagePreviews, setImagePreviews] = useState([]);
+
+  // Estados para variantes (medidas) y colores
+  const [variants, setVariants] = useState([]);
+  const [selectedColors, setSelectedColors] = useState([]);
+  const [customColorName, setCustomColorName] = useState("");
+  const [customColorHex, setCustomColorHex] = useState("#a0604a");
 
   const loadData = async () => {
     try {
@@ -78,6 +109,51 @@ export const AdminDashboard = () => {
     }
   };
 
+  // Manejo de Variantes (Medidas)
+  const handleAddVariant = () => {
+    setVariants((prev) => [...prev, { measure: "", price: "", stock: "" }]);
+  };
+
+  const handleVariantChange = (index, field, value) => {
+    setVariants((prev) =>
+      prev.map((item, i) => (i === index ? { ...item, [field]: value } : item)),
+    );
+  };
+
+  const handleRemoveVariant = (index) => {
+    setVariants((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  // Manejo de Colores
+  const handleToggleColor = (colorObj) => {
+    setSelectedColors((prev) => {
+      const exists = prev.some(
+        (c) => c.name.toLowerCase() === colorObj.name.toLowerCase(),
+      );
+      if (exists) {
+        return prev.filter(
+          (c) => c.name.toLowerCase() !== colorObj.name.toLowerCase(),
+        );
+      }
+      return [...prev, colorObj];
+    });
+  };
+
+  const handleAddCustomColor = () => {
+    const trimmed = customColorName.trim();
+    if (!trimmed) return;
+    const exists = selectedColors.some(
+      (c) => c.name.toLowerCase() === trimmed.toLowerCase(),
+    );
+    if (!exists) {
+      setSelectedColors((prev) => [
+        ...prev,
+        { name: trimmed, hex: customColorHex },
+      ]);
+    }
+    setCustomColorName("");
+  };
+
   const handleEditClick = (product) => {
     setEditingId(product.idproducts || product.id);
     setName(product.name);
@@ -86,6 +162,26 @@ export const AdminDashboard = () => {
     setStock(product.stock);
     setUnitType(product.unit_type || "unidad");
     setMinStock(product.min_stock || 5);
+
+    // Cargar variantes si el producto tiene medidas
+    if (Array.isArray(product.variants) && product.variants.length > 0) {
+      setVariants(
+        product.variants.map((v) => ({
+          measure: v.measure,
+          price: v.price,
+          stock: v.stock,
+        })),
+      );
+    } else {
+      setVariants([]);
+    }
+
+    // Cargar colores si el producto tiene colores
+    if (Array.isArray(product.colors) && product.colors.length > 0) {
+      setSelectedColors(product.colors);
+    } else {
+      setSelectedColors([]);
+    }
 
     const currentSub = subcategories.find(
       (sub) => String(sub.idsubcategories) === String(product.subcategory_id),
@@ -119,6 +215,9 @@ export const AdminDashboard = () => {
     setFilteredSubcategories([]);
     setImages([]);
     setImagePreviews([]);
+    setVariants([]);
+    setSelectedColors([]);
+    setCustomColorName("");
   };
 
   const handleToggle = async (productId, currentStatus) => {
@@ -135,7 +234,7 @@ export const AdminDashboard = () => {
       );
     } catch (error) {
       console.error(error);
-      setError(error.message || "Error al eliminar el producto");
+      setError(error.message || "Error al actualizar estado");
     }
   };
 
@@ -192,7 +291,7 @@ export const AdminDashboard = () => {
   const handleImageChange = (event) => {
     const files = Array.from(event.target.files);
     setImages(files);
-    const previews = files.map((files) => URL.createObjectURL(files));
+    const previews = files.map((file) => URL.createObjectURL(file));
     setImagePreviews(previews);
   };
 
@@ -204,6 +303,17 @@ export const AdminDashboard = () => {
       return;
     }
 
+    const validVariants = variants.filter(
+      (v) => v.measure.trim() !== "" && v.price !== "",
+    );
+
+    if (validVariants.length === 0 && !price) {
+      setError(
+        "Ingresá un precio general o agregá al menos una medida con precio",
+      );
+      return;
+    }
+
     setSubmitting(true);
     setError(null);
     setMessage(null);
@@ -212,11 +322,13 @@ export const AdminDashboard = () => {
       const formData = new FormData();
       formData.append("name", name);
       formData.append("description", description);
-      formData.append("price", price);
-      formData.append("stock", stock);
+      formData.append("price", price || 0);
+      formData.append("stock", stock || 0);
       formData.append("subcategory_id", subcategoryId);
       formData.append("unit_type", unitType);
       formData.append("min_stock", minStock);
+      formData.append("variants", JSON.stringify(validVariants));
+      formData.append("colors", JSON.stringify(selectedColors));
 
       images.forEach((file) => {
         formData.append("images", file);
@@ -254,9 +366,11 @@ export const AdminDashboard = () => {
       );
     } catch (error) {
       console.error(error);
-      setError(error.message || "Error al eliminar el producto");
+      setError(error.message || "Error al actualizar destacado");
     }
   };
+
+  const hasVariants = variants.length > 0;
 
   return (
     <div className="admin-container">
@@ -368,18 +482,6 @@ export const AdminDashboard = () => {
 
             <div className="form-row">
               <div className="form-group col-half">
-                <label>Precio ($) *</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  value={price}
-                  onChange={(e) => setPrice(e.target.value)}
-                  placeholder="0.00"
-                  required
-                />
-              </div>
-
-              <div className="form-group col-half">
                 <label>Unidad de Venta *</label>
                 <select
                   value={unitType}
@@ -391,19 +493,6 @@ export const AdminDashboard = () => {
                   <option value="kilo">Por Kilo</option>
                   <option value="paquete">Por Paquete</option>
                 </select>
-              </div>
-            </div>
-
-            <div className="form-row">
-              <div className="form-group col-half">
-                <label>Stock Disponible *</label>
-                <input
-                  type="number"
-                  value={stock}
-                  onChange={(e) => setStock(e.target.value)}
-                  placeholder="Cantidad actual"
-                  required
-                />
               </div>
 
               <div className="form-group col-half">
@@ -417,12 +506,262 @@ export const AdminDashboard = () => {
               </div>
             </div>
 
+            {/* SECCIÓN DE MEDIDAS / VARIANTES */}
+            <div
+              className="form-group"
+              style={{
+                background: "#faf7f2",
+                padding: "1rem",
+                borderRadius: "8px",
+                border: "1px solid #e6ddd0",
+              }}
+            >
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  marginBottom: "0.6rem",
+                }}
+              >
+                <label style={{ margin: 0, fontWeight: 600 }}>
+                  Medidas y Precios (Opcional)
+                </label>
+                <button
+                  type="button"
+                  onClick={handleAddVariant}
+                  style={{
+                    background: "#a0604a",
+                    color: "#fff",
+                    border: "none",
+                    borderRadius: "6px",
+                    padding: "0.35rem 0.75rem",
+                    fontSize: "0.85rem",
+                    cursor: "pointer",
+                  }}
+                >
+                  + Agregar medida
+                </button>
+              </div>
+
+              {!hasVariants ? (
+                <>
+                  <small
+                    style={{
+                      display: "block",
+                      color: "#6b5e54",
+                      marginBottom: "0.75rem",
+                    }}
+                  >
+                    Si el producto viene en una única medida, completá precio y
+                    stock acá. Si tiene varias medidas con distintos precios,
+                    tocá &quot;+ Agregar medida&quot;.
+                  </small>
+                  <div className="form-row">
+                    <div className="form-group col-half">
+                      <label>Precio ($) *</label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        value={price}
+                        onChange={(e) => setPrice(e.target.value)}
+                        placeholder="0.00"
+                        required={!hasVariants}
+                      />
+                    </div>
+                    <div className="form-group col-half">
+                      <label>Stock Disponible *</label>
+                      <input
+                        type="number"
+                        value={stock}
+                        onChange={(e) => setStock(e.target.value)}
+                        placeholder="Cantidad actual"
+                        required={!hasVariants}
+                      />
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <div
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "0.6rem",
+                  }}
+                >
+                  {variants.map((v, idx) => (
+                    <div
+                      key={idx}
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns: "1.4fr 1fr 0.9fr auto",
+                        gap: "0.5rem",
+                        alignItems: "center",
+                      }}
+                    >
+                      <input
+                        type="text"
+                        placeholder="Medida (ej: 15mm, N° 4)"
+                        value={v.measure}
+                        onChange={(e) =>
+                          handleVariantChange(idx, "measure", e.target.value)
+                        }
+                        required
+                      />
+                      <input
+                        type="number"
+                        step="0.01"
+                        placeholder="Precio $"
+                        value={v.price}
+                        onChange={(e) =>
+                          handleVariantChange(idx, "price", e.target.value)
+                        }
+                        required
+                      />
+                      <input
+                        type="number"
+                        placeholder="Stock"
+                        value={v.stock}
+                        onChange={(e) =>
+                          handleVariantChange(idx, "stock", e.target.value)
+                        }
+                        required
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveVariant(idx)}
+                        title="Quitar medida"
+                        style={{
+                          background: "#fee2e2",
+                          color: "#b91c1c",
+                          border: "none",
+                          borderRadius: "6px",
+                          padding: "0.45rem 0.65rem",
+                          cursor: "pointer",
+                          fontWeight: "bold",
+                        }}
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* SECCIÓN DE COLORES */}
+            <div
+              className="form-group"
+              style={{
+                background: "#faf7f2",
+                padding: "1rem",
+                borderRadius: "8px",
+                border: "1px solid #e6ddd0",
+              }}
+            >
+              <label style={{ fontWeight: 600, marginBottom: "0.5rem" }}>
+                Colores disponibles ({selectedColors.length} seleccionados)
+              </label>
+
+              <div
+                style={{
+                  display: "flex",
+                  flexWrap: "wrap",
+                  gap: "0.45rem",
+                  marginBottom: "0.8rem",
+                }}
+              >
+                {PRESET_COLORS.map((color) => {
+                  const isSelected = selectedColors.some(
+                    (c) => c.name.toLowerCase() === color.name.toLowerCase(),
+                  );
+                  return (
+                    <button
+                      key={color.name}
+                      type="button"
+                      onClick={() => handleToggleColor(color)}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "0.4rem",
+                        padding: "0.3rem 0.6rem",
+                        borderRadius: "999px",
+                        border: isSelected
+                          ? "2px solid #a0604a"
+                          : "1px solid #d6ccc2",
+                        background: isSelected ? "#f3e5dc" : "#ffffff",
+                        fontSize: "0.8rem",
+                        cursor: "pointer",
+                        fontWeight: isSelected ? "600" : "400",
+                      }}
+                    >
+                      <span
+                        style={{
+                          width: "12px",
+                          height: "12px",
+                          borderRadius: "50%",
+                          backgroundColor: color.hex,
+                          border: "1px solid rgba(0,0,0,0.2)",
+                          display: "inline-block",
+                        }}
+                      />
+                      {color.name}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Agregar color personalizado */}
+              <div
+                style={{
+                  display: "flex",
+                  gap: "0.5rem",
+                  alignItems: "center",
+                }}
+              >
+                <input
+                  type="color"
+                  value={customColorHex}
+                  onChange={(e) => setCustomColorHex(e.target.value)}
+                  style={{
+                    width: "38px",
+                    height: "36px",
+                    padding: "2px",
+                    cursor: "pointer",
+                  }}
+                  title="Elegir tono"
+                />
+                <input
+                  type="text"
+                  value={customColorName}
+                  onChange={(e) => setCustomColorName(e.target.value)}
+                  placeholder="Otro color (ej: Verde Manzana, Salmón...)"
+                  style={{ flex: 1 }}
+                />
+                <button
+                  type="button"
+                  onClick={handleAddCustomColor}
+                  style={{
+                    background: "#5c4d42",
+                    color: "#fff",
+                    border: "none",
+                    borderRadius: "6px",
+                    padding: "0.45rem 0.75rem",
+                    fontSize: "0.85rem",
+                    cursor: "pointer",
+                  }}
+                >
+                  Agregar
+                </button>
+              </div>
+            </div>
+
             <div className="form-group">
-              <label>Descripción / Colores disponibles</label>
+              <label>Descripción / Detalles</label>
               <textarea
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="Colores: Rojo, Azul marino, Blanco tiza. Grosor: 25mm..."
+                placeholder="Material, composición, usos recomendados..."
                 rows="3"
               />
             </div>
@@ -509,6 +848,10 @@ export const AdminDashboard = () => {
                     const img = resolveImageUrl(p.image_path);
                     const isLowStock =
                       Number(p.stock) <= Number(p.min_stock || 5);
+                    const prodVariants = Array.isArray(p.variants)
+                      ? p.variants
+                      : [];
+                    const prodColors = Array.isArray(p.colors) ? p.colors : [];
 
                     return (
                       <tr
@@ -527,12 +870,60 @@ export const AdminDashboard = () => {
                           <div className="table-subcat-badge">
                             {p.category_name} ➔ {p.subcategory_name}
                           </div>
+                          {prodVariants.length > 0 && (
+                            <div
+                              style={{
+                                fontSize: "0.75rem",
+                                color: "#6b5e54",
+                                marginTop: "2px",
+                              }}
+                            >
+                              Medidas:{" "}
+                              {prodVariants.map((v) => v.measure).join(", ")}
+                            </div>
+                          )}
+                          {prodColors.length > 0 && (
+                            <div
+                              style={{
+                                display: "flex",
+                                gap: "3px",
+                                marginTop: "4px",
+                                flexWrap: "wrap",
+                              }}
+                            >
+                              {prodColors.map((c, idx) => (
+                                <span
+                                  key={idx}
+                                  title={c.name}
+                                  style={{
+                                    width: "11px",
+                                    height: "11px",
+                                    borderRadius: "50%",
+                                    backgroundColor: c.hex,
+                                    border: "1px solid rgba(0,0,0,0.25)",
+                                    display: "inline-block",
+                                  }}
+                                />
+                              ))}
+                            </div>
+                          )}
                         </td>
                         <td>
-                          ${Number(p.price).toFixed(2)}
-                          <small className="unit-label">
-                            /{p.unit_type || "un"}
-                          </small>
+                          {prodVariants.length > 0 ? (
+                            <>
+                              Desde ${Number(p.price).toFixed(2)}
+                              <small className="unit-label">
+                                /{p.unit_type || "un"}
+                              </small>
+                            </>
+                          ) : (
+                            <>
+                              ${Number(p.price).toFixed(2)}
+                              <small className="unit-label">
+                                /{p.unit_type || "un"}
+                              </small>
+                            </>
+                          )}
                         </td>
                         <td>
                           <span

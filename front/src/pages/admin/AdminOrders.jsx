@@ -30,6 +30,7 @@ export const AdminOrders = () => {
       }
     } catch (error) {
       console.error(error);
+      setError("Error al cargar los pedidos");
     } finally {
       setLoading(false);
     }
@@ -45,6 +46,13 @@ export const AdminOrders = () => {
       return () => clearTimeout(timer);
     }
   }, [message]);
+
+  useEffect(() => {
+    if (error) {
+      const timer = setTimeout(() => setError(null), 5000);
+      return () => clearTimeout(timer);
+    }
+  }, [error]);
 
   const handleStatusChange = async (orderId, newStatus) => {
     try {
@@ -69,11 +77,15 @@ export const AdminOrders = () => {
           selectedOrder &&
           (selectedOrder.idorders || selectedOrder.id) === orderId
         ) {
-          setSelectedOrder((prev) => ({ ...selectedOrder, status: newStatus }));
+          setSelectedOrder((prev) => ({ ...prev, status: newStatus }));
         }
+        setMessage("Estado del pedido actualizado");
+      } else {
+        setError("No se pudo actualizar el estado del pedido");
       }
     } catch (error) {
       console.error(error);
+      setError("Error de conexión al actualizar el pedido");
     }
   };
 
@@ -88,9 +100,12 @@ export const AdminOrders = () => {
       if (res.ok) {
         const data = await res.json();
         setSelectedOrder(data);
+      } else {
+        setError("No se pudo cargar el detalle del pedido");
       }
     } catch (error) {
       console.error(error);
+      setError("Error al obtener el detalle del pedido");
     } finally {
       setModalLoading(false);
     }
@@ -224,6 +239,7 @@ export const AdminOrders = () => {
                       <button
                         className="btn-view"
                         onClick={() => openDetail(id)}
+                        disabled={modalLoading}
                       >
                         Ver detalle 🔍
                       </button>
@@ -271,6 +287,12 @@ export const AdminOrders = () => {
                 {selectedOrder.customer_notes || "Sin notas"}
               </p>
               <p>
+                <strong>Medio de pago:</strong>{" "}
+                {selectedOrder.payment_method === "mercadopago"
+                  ? "Mercado Pago 💳"
+                  : "WhatsApp / Efectivo 📲"}
+              </p>
+              <p>
                 <strong>Estado:</strong> {selectedOrder.status?.toUpperCase()}
               </p>
               <p>
@@ -289,7 +311,45 @@ export const AdminOrders = () => {
                   className="order-item-row"
                 >
                   <div>
-                    <p className="item-name">{item.name}</p>
+                    <p className="item-name">
+                      {item.name}
+                      {(item.selected_measure || item.selected_color) && (
+                        <span
+                          style={{
+                            display: "inline-flex",
+                            gap: "0.4rem",
+                            marginLeft: "0.5rem",
+                            fontSize: "0.82rem",
+                            fontWeight: "600",
+                            color: "#a0604a",
+                            flexWrap: "wrap",
+                          }}
+                        >
+                          {item.selected_measure && (
+                            <span
+                              style={{
+                                background: "#f3e5dc",
+                                padding: "2px 8px",
+                                borderRadius: "999px",
+                              }}
+                            >
+                              Medida: {item.selected_measure}
+                            </span>
+                          )}
+                          {item.selected_color && (
+                            <span
+                              style={{
+                                background: "#f3e5dc",
+                                padding: "2px 8px",
+                                borderRadius: "999px",
+                              }}
+                            >
+                              Color: {item.selected_color}
+                            </span>
+                          )}
+                        </span>
+                      )}
+                    </p>
                     <span className="item-qty">
                       Cantidad: {item.quantity} x $
                       {Number(item.price_at_purchase).toLocaleString("es-AR")}

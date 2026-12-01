@@ -517,7 +517,7 @@ export const AdminDashboard = () => {
             {/* SECCIÓN DE MEDIDAS / VARIANTES */}
             <div className="admin-sub-box">
               <div className="sub-box-header">
-                <label>Medidas y Precios (Opcional)</label>
+                <label>Medidas y Precios</label>
                 <button
                   type="button"
                   className="btn-add-variant-sm"
@@ -529,11 +529,6 @@ export const AdminDashboard = () => {
 
               {!hasVariants ? (
                 <>
-                  <small className="sub-box-hint">
-                    Si viene en una única medida, completá precio y stock acá.
-                    Si tiene varias medidas con distintos precios, tocá &quot;+
-                    Agregar medida&quot;.
-                  </small>
                   <div className="form-row">
                     <div className="form-group col-half">
                       <label>Precio ($) *</label>

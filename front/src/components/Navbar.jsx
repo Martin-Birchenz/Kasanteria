@@ -18,7 +18,7 @@ const Navbar = () => {
   return (
     <>
       <div className="announcement-bar">
-        <span>✨ Envíos a todo el país · Retiro sin cargo en taller</span>
+        <span>Envíos a todo el país · Retiro sin cargo en taller</span>
       </div>
 
       <header className="main-header">

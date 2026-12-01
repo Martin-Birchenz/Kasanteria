@@ -217,7 +217,7 @@ export const Home = () => {
             te asesoramos sobre grosores, tonos y disponibilidad en el local.
           </p>
           <div className="workshop-perks">
-            <span>✓ Retiro sin cargo en taller</span>
+            <span>✓ Retiro sin cargo en local</span>
             <span>✓ Envíos por Correo Argentino</span>
           </div>
         </aside>

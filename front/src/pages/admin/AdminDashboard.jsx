@@ -42,8 +42,7 @@ const PRESET_COLORS = [
 ];
 
 const resolveImageUrl = (path) => {
-  if (!path)
-    return "https://placehold.co/400x400/ede4d8/9e5a44?text=Nüdo+e+Hilarias";
+  if (!path) return "https://placehold.co/400x400/ede4d8/9e5a44?text=Hilaria";
   return path.startsWith("http") ? path : `${API_URL}${path}`;
 };
 

@@ -8,7 +8,7 @@ export const Footer = () => {
     <footer className="main-footer">
       <div className="footer-container">
         <div className="footer-col brand-col">
-          <h3 className="footer-logo">Punto & Trama</h3>
+          <h3 className="footer-logo">Hilaria</h3>
           <p className="footer-text">
             Hilados de primera calidad, insumos textiles y mercería creativa
             seleccionados con dedicación para artesanos y amantes de las
@@ -90,7 +90,7 @@ export const Footer = () => {
 
       <div className="footer-bottom">
         <div className="footer-bottom-container">
-          <p>© {currentYear} Punto & Marca. Todos los derechos reservados.</p>
+          <p>© {currentYear} Hilaria. Todos los derechos reservados.</p>
           <p className="dev-credit">Hecho con dedicación para artesanos.</p>
         </div>
       </div>

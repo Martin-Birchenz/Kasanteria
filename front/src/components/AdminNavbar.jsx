@@ -18,7 +18,7 @@ export const AdminNavbar = () => {
         <div className="admin-brand">
           <img
             src={nudoLogo}
-            alt="Logo Nüdo e Hilarias"
+            alt="Logo Hilaria"
             className="admin-brand-logo"
             style={{
               width: "34px",
@@ -28,7 +28,7 @@ export const AdminNavbar = () => {
             }}
           />
           <div>
-            <h1 className="admin-brand-title">Nüdo</h1>
+            <h1 className="admin-brand-title">Hilaria</h1>
             <span className="admin-user-tag">
               {user?.name || "Administrador"}
             </span>

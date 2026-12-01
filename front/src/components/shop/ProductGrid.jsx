@@ -17,7 +17,7 @@ export const ProductGrid = ({ products, onAddToCart }) => {
         const id = p.idproducts || p.id;
         const img = p.image_path
           ? `http://localhost:3000${p.image_path}`
-          : "https://placehold.co/300x300/e2e8f0/475569?text=Punto+%26+Trama";
+          : "https://placehold.co/300x300/e2e8f0/475569?text=Hilaria";
 
         return (
           <article key={id} className="artisan-product-card">

@@ -36,13 +36,13 @@ const Navbar = () => {
           </button>
 
           <Link to="/" className="brand-logo" onClick={() => setIsOpen(false)}>
-            <span className="brand-title">Nüdo e Hilarias</span>
+            <span className="brand-title">Hilaria</span>
             <span className="brand-sub">Mercería &amp; Telas</span>
           </Link>
 
           <nav className={`header-nav ${isOpen ? "open" : ""}`}>
             <div className="mobile-nav-header">
-              <span className="brand-title">Nüdo e Hilarias</span>
+              <span className="brand-title">Hilaria</span>
               <button
                 type="button"
                 className="mobile-close-btn"

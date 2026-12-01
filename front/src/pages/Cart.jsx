@@ -5,8 +5,7 @@ import { API_URL } from "../services/api.js";
 import "../styles/cart.css";
 
 const resolveImageUrl = (path) => {
-  if (!path)
-    return "https://placehold.co/400x400/ede4d8/a0604a?text=Nüdo+e+Hilarias";
+  if (!path) return "https://placehold.co/400x400/ede4d8/a0604a?text=Hilaria";
   return path.startsWith("http") ? path : `${API_URL}${path}`;
 };
 
@@ -84,7 +83,7 @@ const Cart = () => {
       correo: `Envío por Correo Argentino ${postalCode ? `(CP: ${postalCode})` : ""}`,
     };
 
-    let waMessage = `*NUEVO PEDIDO - NÜDO E HILARIAS*\n`;
+    let waMessage = `*NUEVO PEDIDO - HILARIA*\n`;
     waMessage += `--------------------------------------\n`;
     waMessage += `*Cliente:* ${customerName.trim()}\n`;
     if (email && email.trim()) {

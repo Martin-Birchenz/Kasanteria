@@ -12,8 +12,7 @@ import { Loader } from "../components/Loader.jsx";
 import "../styles/shopFlow.css";
 
 const resolveImageUrl = (path) => {
-  if (!path)
-    return "https://placehold.co/400x400/ede4d8/9e5a44?text=Nüdo+e+Hilarias";
+  if (!path) return "https://placehold.co/400x400/ede4d8/9e5a44?text=Hilaria";
   return path.startsWith("http") ? path : `${API_URL}${path}`;
 };
 
@@ -100,7 +99,7 @@ export const Home = () => {
   if (loading) {
     return (
       <div className="home-loader-wrap">
-        <Loader message="Abriendo el taller de Nüdo e Hilarias..." />
+        <Loader message="Abriendo el taller de Hilaria..." />
       </div>
     );
   }

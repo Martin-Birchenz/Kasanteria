@@ -6,8 +6,7 @@ import { useCart } from "../context/CartContext.jsx";
 import "../styles/productDetail.css";
 
 const resolveImageUrl = (path) => {
-  if (!path)
-    return "https://placehold.co/500x500/ede4d8/a0604a?text=Nüdo+e+Hilarias";
+  if (!path) return "https://placehold.co/500x500/ede4d8/a0604a?text=Hilaria";
   return path.startsWith("http") ? path : `${API_URL}${path}`;
 };
 

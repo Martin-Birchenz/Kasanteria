@@ -1,0 +1,115 @@
+/* Renombrar y mostrar/ocultar */
+.tax-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.tax-edit-btn {
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  font-size: 0.85rem;
+  opacity: 0.55;
+  padding: 0.2rem;
+}
+
+.tax-edit-btn:hover,
+.tax-edit-btn:focus-visible {
+  opacity: 1;
+}
+
+.tax-rename-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.tax-rename-form input {
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--primary-light);
+  border-radius: var(--radius-sm);
+  font-size: 0.92rem;
+  min-width: 10rem;
+}
+
+.tax-rename-form button {
+  padding: 0.4rem 0.7rem;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: var(--secondary);
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tax-rename-form button.ghost {
+  background: transparent;
+  color: var(--text-soft);
+}
+
+.visibility-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.3rem 0.7rem 0.3rem 0.3rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  color: var(--text-soft);
+}
+
+.visibility-switch .knob {
+  width: 1.9rem;
+  height: 1.1rem;
+  border-radius: var(--radius-pill);
+  background: var(--border);
+  position: relative;
+  transition: var(--transition);
+}
+
+.visibility-switch .knob::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: calc(1.1rem - 4px);
+  height: calc(1.1rem - 4px);
+  border-radius: 50%;
+  background: #fff;
+  transition: var(--transition);
+}
+
+.visibility-switch.on {
+  color: var(--secondary-dark);
+  border-color: var(--secondary);
+}
+
+.visibility-switch.on .knob {
+  background: var(--secondary);
+}
+
+.visibility-switch.on .knob::after {
+  left: calc(1.9rem - 1.1rem + 2px);
+}
+
+.row-hidden td {
+  opacity: 0.6;
+}
+
+.row-hidden td:last-child {
+  opacity: 1;
+}
+
+.num-cell {
+  font-variant-numeric: tabular-nums;
+}
+
+.num-cell small,
+.hidden-note {
+  color: var(--text-soft);
+  font-size: 0.78rem;
+}

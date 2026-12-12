@@ -2,6 +2,8 @@ import { useState, useEffect, useMemo } from "react";
 import { Loader } from "../../components/Loader.jsx";
 import { API_URL } from "../../services/api.js";
 import { useAuth } from "../../context/AuthContext.jsx";
+import { adminFetch } from "../../services/adminApi.js";
+import { EditableName, VisibilityToggle } from "../../components/admin/TaxonomyRowActions.jsx";
 import "../../styles/adminSubcategories.css";
 
 export const AdminSubcategories = () => {
@@ -23,19 +25,14 @@ export const AdminSubcategories = () => {
   const loadData = async () => {
     try {
       setLoading(true);
-      const [resCats, resSubs] = await Promise.all([
-        fetch(`${API_URL}/categories`),
-        fetch(`${API_URL}/subcategories`),
+      const [dataCats, dataSubs] = await Promise.all([
+        adminFetch("/categories/admin", { token }),
+        adminFetch("/subcategories/admin", { token }),
       ]);
-
-      if (resCats.ok && resSubs.ok) {
-        const dataCats = await resCats.json();
-        const dataSubs = await resSubs.json();
-        setCategories(dataCats);
-        setSubcategories(dataSubs);
-      }
+      setCategories(dataCats);
+      setSubcategories(dataSubs);
     } catch (error) {
-      console.error(error);
+      setFeedback({ message: error.message, type: "danger" });
     } finally {
       setLoading(false);
     }
@@ -54,6 +51,20 @@ export const AdminSubcategories = () => {
       return () => clearTimeout(timer);
     }
   }, [feedback]);
+
+  const updateSubcategory = async (sub, changes, successMessage) => {
+    try {
+      await adminFetch(`/subcategories/${sub.idsubcategories}`, { token, method: "PUT", body: changes });
+      setSubcategories((prev) =>
+        prev.map((x) => (x.idsubcategories === sub.idsubcategories ? { ...x, ...changes } : x)),
+      );
+      setFeedback({ message: successMessage, type: "success" });
+      return true;
+    } catch (error) {
+      setFeedback({ message: error.message, type: "danger" });
+      return false;
+    }
+  };
 
   const filteredSubcategories = useMemo(() => {
     const term = searchTerm.toLowerCase().trim();
@@ -99,7 +110,7 @@ export const AdminSubcategories = () => {
       const data = await res.json();
 
       if (!res.ok) {
-        throw new Error(data.error || "Error al crear la subcategoría");
+        throw new Error(data.message || data.error || "Error al crear la subcategoría");
       }
 
       setFeedback({
@@ -253,20 +264,41 @@ export const AdminSubcategories = () => {
                 <thead>
                   <tr>
                     <th>Subcategoría</th>
-                    <th>Categoría Padre</th>
-                    <th>Slug</th>
+                    <th>Categoría</th>
+                    <th>Productos</th>
+                    <th>En la tienda</th>
                   </tr>
                 </thead>
                 <tbody>
                   {filteredSubcategories.map((sub) => (
-                    <tr key={sub.idsubcategories}>
+                    <tr key={sub.idsubcategories} className={Number(sub.is_active) === 1 ? "" : "row-hidden"}>
                       <td>
-                        <strong>{sub.name}</strong>
+                        <EditableName
+                          key={sub.name}
+                          name={sub.name}
+                          onSave={(name) => updateSubcategory(sub, { name }, "Nombre actualizado")}
+                        />
                       </td>
                       <td>
                         <span className="cat-badge">{sub.category_name}</span>
+                        {Number(sub.category_active) === 0 && (
+                          <small className="hidden-note"> (categoría oculta)</small>
+                        )}
                       </td>
-                      <td className="slug-cell">/{sub.slug}</td>
+                      <td className="num-cell">{sub.products}</td>
+                      <td>
+                        <VisibilityToggle
+                          active={sub.is_active}
+                          label={sub.name}
+                          onToggle={(on) =>
+                            updateSubcategory(
+                              sub,
+                              { is_active: on ? 1 : 0 },
+                              on ? `"${sub.name}" vuelve a verse en la tienda` : `"${sub.name}" quedó oculta`,
+                            )
+                          }
+                        />
+                      </td>
                     </tr>
                   ))}
                 </tbody>

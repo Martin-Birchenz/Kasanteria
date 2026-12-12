@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import "../../styles/shopFlow.css";
+import { resolveImageUrl } from "../../utils/images.js";
 
 export const ProductGrid = ({ products, onAddToCart }) => {
   if (products.length === 0) {
@@ -15,9 +16,7 @@ export const ProductGrid = ({ products, onAddToCart }) => {
     <div className="shop-products-grid">
       {products.map((p) => {
         const id = p.idproducts || p.id;
-        const img = p.image_path
-          ? `http://localhost:3000${p.image_path}`
-          : "https://placehold.co/300x300/e2e8f0/475569?text=Hilaria";
+        const img = resolveImageUrl(p.image_path);
 
         return (
           <article key={id} className="artisan-product-card">

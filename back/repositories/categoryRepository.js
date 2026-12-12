@@ -7,11 +7,36 @@ const CategoryRepository = {
     );
     return rows;
   },
+  // Panel: todas, con cantidad de subcategorías y productos.
   getAllAdmin: async () => {
     const [rows] = await pool.query(
-      "SELECT idcategories, name, slug, is_active FROM categories ORDER BY idcategories DESC",
+      `SELECT c.idcategories, c.name, c.slug, c.is_active,
+              COUNT(DISTINCT s.idsubcategories) AS subcategories,
+              COUNT(DISTINCT p.idproducts) AS products
+       FROM categories c
+       LEFT JOIN subcategories s ON s.category_id = c.idcategories
+       LEFT JOIN products p ON p.subcategory_id = s.idsubcategories
+       GROUP BY c.idcategories, c.name, c.slug, c.is_active
+       ORDER BY c.name ASC`,
     );
-    return rows;
+    return rows.map((r) => ({ ...r, subcategories: Number(r.subcategories), products: Number(r.products) }));
+  },
+  update: async (id, { name, slug, is_active }) => {
+    const sets = [];
+    const params = [];
+    if (name !== undefined) {
+      sets.push("name = ?", "slug = ?");
+      params.push(name, slug);
+    }
+    if (is_active !== undefined) {
+      sets.push("is_active = ?");
+      params.push(is_active);
+    }
+    const [result] = await pool.query(
+      `UPDATE categories SET ${sets.join(", ")} WHERE idcategories = ?`,
+      [...params, id],
+    );
+    return result.affectedRows > 0;
   },
   create: async (name, slug) => {
     const [result] = await pool.query(

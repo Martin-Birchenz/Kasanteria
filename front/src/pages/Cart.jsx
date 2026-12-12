@@ -2,11 +2,44 @@ import { useCart } from "../context/CartContext.jsx";
 import { Link } from "react-router-dom";
 import { useState } from "react";
 import { API_URL } from "../services/api.js";
+import { resolveImageUrl } from "../utils/images.js";
+import { shopConfig } from "../config/shopConfig.js";
 import "../styles/cart.css";
 
-const resolveImageUrl = (path) => {
-  if (!path) return "https://placehold.co/400x400/ede4d8/a0604a?text=Hilaria";
-  return path.startsWith("http") ? path : `${API_URL}${path}`;
+const formatMoney = (n) => Number(n || 0).toLocaleString("es-AR");
+
+// Traduce la respuesta 409 del servidor (stock / productos no disponibles)
+// a un mensaje con los nombres del carrito.
+const describeUnavailable = (details, cart) => {
+  if (!Array.isArray(details) || details.length === 0) return "";
+  const nameOf = (id) =>
+    cart.find((i) => Number(i.idproducts || i.id) === Number(id))?.name ||
+    `Producto #${id}`;
+  return details
+    .map((d) => {
+      const name = nameOf(d.productId);
+      const measure = d.measure ? ` (${d.measure})` : "";
+      if (d.reason === "stock_insuficiente") {
+        return `${name}${measure}: quedan ${d.available ?? 0}`;
+      }
+      return `${name}${measure}: ya no está disponible`;
+    })
+    .join(" · ");
+};
+
+const postJson = async (path, body) => {
+  const res = await fetch(`${API_URL}${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  let data = {};
+  try {
+    data = await res.json();
+  } catch {
+    // respuesta sin cuerpo JSON
+  }
+  return { ok: res.ok, status: res.status, data };
 };
 
 const Cart = () => {
@@ -22,7 +55,31 @@ const Cart = () => {
   const [notes, setNotes] = useState("");
   const [shippingCost, setShippingCost] = useState(0);
   const [shippingInfo, setShippingInfo] = useState(null);
+  const [shippingError, setShippingError] = useState("");
   const [calculatingShipping, setCalculatingShipping] = useState(false);
+  const [formError, setFormError] = useState("");
+  const [submitting, setSubmitting] = useState(null); // "whatsapp" | "mercadopago"
+  const [confirmedOrder, setConfirmedOrder] = useState(null);
+
+  if (confirmedOrder) {
+    return (
+      <main className="cart-empty-container">
+        <h2>¡Pedido {confirmedOrder.orderNumber} registrado!</h2>
+        <p>
+          Te abrimos WhatsApp con el detalle para coordinar el pago y la
+          entrega. Si no se abrió,{" "}
+          <a href={confirmedOrder.whatsappUrl} target="_blank" rel="noreferrer">
+            tocá acá para enviarlo
+          </a>
+          .
+        </p>
+        <p>Total: ${formatMoney(confirmedOrder.total)}</p>
+        <Link to="/productos" className="btn-return-shop">
+          Seguir comprando
+        </Link>
+      </main>
+    );
+  }
 
   if (cart.length === 0) {
     return (
@@ -36,113 +93,145 @@ const Cart = () => {
     );
   }
 
-  const handleSendWhatsApp = async (e) => {
-    e.preventDefault();
+  const needsAddress = deliveryMethod === "flete" || deliveryMethod === "correo";
 
-    if (!customerName.trim() || !phone.trim()) {
-      alert("Por favor completá tu nombre y teléfono de contacto.");
-      return;
+  // Validación previa en el navegador; el servidor vuelve a validar todo.
+  const validate = ({ requireEmail }) => {
+    if (!customerName.trim()) return "Completá tu nombre.";
+    if (!phone.trim()) return "Completá un teléfono de contacto.";
+    if (requireEmail && !email.trim()) return "Completá tu email para pagar con Mercado Pago.";
+    if (needsAddress && !address.trim()) return "Ingresá la dirección de entrega.";
+    if (deliveryMethod === "correo" && !/^\d{4}$/.test(postalCode)) {
+      return "Ingresá un código postal de 4 dígitos.";
     }
+    return "";
+  };
 
-    if (
-      (deliveryMethod === "flete" || deliveryMethod === "correo") &&
-      !address.trim()
-    ) {
-      alert("Por favor ingresá tu dirección para coordinar la entrega.");
-      return;
+  const buildPayload = () => ({
+    customer: {
+      name: customerName.trim(),
+      email: email.trim(),
+      phone: phone.trim(),
+      address: address.trim(),
+      notes: notes.trim(),
+    },
+    delivery: {
+      method: deliveryMethod,
+      postalCode: deliveryMethod === "correo" ? postalCode : null,
+    },
+    items: cart.map((item) => ({
+      idproducts: item.idproducts || item.id,
+      quantity: item.quantity,
+      selectedMeasure: item.selectedMeasure || null,
+      selectedColor: item.selectedColor || null,
+    })),
+  });
+
+  const errorFromResponse = (status, data) => {
+    if (status === 409) {
+      const detail = describeUnavailable(data.details, cart);
+      return `Algunos productos cambiaron de stock. ${detail}. Ajustá el carrito y volvé a intentar.`;
     }
+    if (status === 429) return data.message || "Demasiados intentos. Esperá unos minutos.";
+    return data.message || "No pudimos registrar el pedido. Probá de nuevo.";
+  };
 
-    const finalTotal =
-      totalPrice + (deliveryMethod === "correo" ? shippingCost : 0);
-
-    // Registramos el pedido en la base de datos en segundo plano
-    try {
-      await fetch(`${API_URL}/orders`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          customer_name: customerName.trim(),
-          customer_phone: phone.trim(),
-          customer_address:
-            `${address} ${postalCode ? `(CP: ${postalCode})` : ""}`.trim(),
-          customer_notes: notes.trim(),
-          total_price: finalTotal,
-          payment_method: "whatsapp",
-          items: cart,
-        }),
-      });
-    } catch (err) {
-      console.error("No se pudo registrar la orden en DB:", err);
-    }
-
-    const businessPhone = "5493435611122";
-
+  const buildWhatsAppMessage = (order) => {
     const deliveryTexts = {
       retiro: "Retiro en taller / local (Gratis)",
-      flete: "Cadetería / Flete local",
-      correo: `Envío por Correo Argentino ${postalCode ? `(CP: ${postalCode})` : ""}`,
+      flete: "Cadetería / Flete local (a coordinar)",
+      correo: `Envío por correo (CP: ${postalCode})`,
     };
-
-    let waMessage = `*NUEVO PEDIDO - HILARIA*\n`;
-    waMessage += `--------------------------------------\n`;
-    waMessage += `*Cliente:* ${customerName.trim()}\n`;
-    if (email && email.trim()) {
-      waMessage += `*Email:* ${email.trim()}\n`;
-    }
-    waMessage += `*Teléfono:* ${phone.trim()}\n`;
-    waMessage += `*Método de entrega:* ${deliveryTexts[deliveryMethod] || "A convenir"}\n`;
-
-    if (address && address.trim()) {
-      waMessage += `*Dirección:* ${address.trim()}\n`;
-    }
-    if (notes && notes.trim()) {
-      waMessage += `*Notas:* ${notes.trim()}\n`;
-    }
-
-    waMessage += `--------------------------------------\n`;
-    waMessage += `*DETALLE DEL PEDIDO:*\n`;
-
-    cart.forEach((item, index) => {
-      const unit = item.unit_type || "un";
-      const measureText = item.selectedMeasure
-        ? ` [Medida: ${item.selectedMeasure}]`
-        : "";
-      const colorText =
-        item.selectedColor && item.selectedColor !== "Único"
-          ? ` [Color: ${item.selectedColor}]`
-          : "";
-      const subtotal = Number(item.price) * item.quantity;
-      waMessage += `${index + 1}. *${item.name}*${measureText}${colorText}\n`;
-      waMessage += `   ↳ Cantidad: ${item.quantity} ${unit} | Subtotal: $${subtotal.toLocaleString("es-AR")}\n`;
+    let msg = `*NUEVO PEDIDO ${order.orderNumber}*\n`;
+    msg += `--------------------------------------\n`;
+    msg += `*Cliente:* ${customerName.trim()}\n`;
+    if (email.trim()) msg += `*Email:* ${email.trim()}\n`;
+    msg += `*Teléfono:* ${phone.trim()}\n`;
+    msg += `*Entrega:* ${deliveryTexts[deliveryMethod]}\n`;
+    if (address.trim()) msg += `*Dirección:* ${address.trim()}\n`;
+    if (notes.trim()) msg += `*Notas:* ${notes.trim()}\n`;
+    msg += `--------------------------------------\n*DETALLE:*\n`;
+    order.lines.forEach((line, index) => {
+      const cartItem = cart.find(
+        (i) => Number(i.idproducts || i.id) === Number(line.productId),
+      );
+      const unit = cartItem?.unit_type || "un";
+      const extras = [
+        line.measure ? `Medida: ${line.measure}` : null,
+        line.color ? `Color: ${line.color}` : null,
+      ]
+        .filter(Boolean)
+        .map((t) => ` [${t}]`)
+        .join("");
+      msg += `${index + 1}. *${line.name}*${extras}\n`;
+      msg += `   ↳ ${line.quantity} ${unit} x $${formatMoney(line.unitPrice)} = $${formatMoney(line.lineTotal)}\n`;
     });
+    msg += `--------------------------------------\n`;
+    if (order.shipping?.cost > 0) {
+      msg += `*Envío:* $${formatMoney(order.shipping.cost)}\n`;
+    }
+    msg += `*TOTAL:* $${formatMoney(order.total)}\n\n`;
+    msg += `_¡Hola! Quiero confirmar este pedido para coordinar el pago y la entrega._`;
+    return msg;
+  };
 
-    waMessage += `--------------------------------------\n`;
-    waMessage += `*TOTAL APROXIMADO:* $${finalTotal.toLocaleString("es-AR")}\n\n`;
-    waMessage += `_¡Hola! Quiero confirmar la disponibilidad de este pedido para coordinar el pago y entrega._`;
+  const handleSendWhatsApp = async (e) => {
+    e.preventDefault();
+    setFormError("");
+    const problem = validate({ requireEmail: false });
+    if (problem) {
+      setFormError(problem);
+      return;
+    }
 
-    const encodedMessage = encodeURIComponent(waMessage);
-    const whatsappUrl = `https://wa.me/${businessPhone}?text=${encodedMessage}`;
-
-    window.open(whatsappUrl, "_blank");
+    // La ventana se abre en el clic (antes de esperar al servidor) para que
+    // el navegador no la bloquee como ventana emergente.
+    const waWindow = window.open("", "_blank");
+    setSubmitting("whatsapp");
+    try {
+      const { ok, status, data } = await postJson("/orders", buildPayload());
+      if (!ok) {
+        waWindow?.close();
+        setFormError(errorFromResponse(status, data));
+        return;
+      }
+      const whatsappUrl = `https://wa.me/${shopConfig.whatsAppNumber}?text=${encodeURIComponent(
+        buildWhatsAppMessage(data),
+      )}`;
+      if (waWindow) waWindow.location.href = whatsappUrl;
+      else window.location.href = whatsappUrl;
+      setConfirmedOrder({ ...data, whatsappUrl });
+      clearCart();
+    } catch (err) {
+      console.error(err);
+      waWindow?.close();
+      setFormError("No pudimos conectarnos con la tienda. Revisá tu conexión y probá de nuevo.");
+    } finally {
+      setSubmitting(null);
+    }
   };
 
   const handleCalculateShipping = async () => {
-    if (!postalCode || postalCode.length < 4) {
-      alert("Ingresá un código postal válido de 4 dígitos");
+    setShippingError("");
+    if (!/^\d{4}$/.test(postalCode)) {
+      setShippingError("Ingresá un código postal de 4 dígitos.");
       return;
     }
-
     try {
       setCalculatingShipping(true);
-      const res = await fetch(`${API_URL}/shipping/calculate?cp=${postalCode}`);
+      const res = await fetch(
+        `${API_URL}/shipping/calculate?cp=${encodeURIComponent(postalCode)}`,
+      );
       const data = await res.json();
-
       if (res.ok) {
         setShippingCost(Number(data.cost));
         setShippingInfo(data);
+      } else {
+        setShippingError(data.message || "No pudimos calcular el envío.");
       }
     } catch (error) {
       console.error(error);
+      setShippingError("No pudimos calcular el envío. Probá de nuevo.");
     } finally {
       setCalculatingShipping(false);
     }
@@ -150,6 +239,7 @@ const Cart = () => {
 
   const handleDeliveryChange = (method) => {
     setDeliveryMethod(method);
+    setShippingError("");
     if (method !== "correo") {
       setShippingCost(0);
       setShippingInfo(null);
@@ -157,45 +247,28 @@ const Cart = () => {
   };
 
   const handlePayWithMercadoPago = async () => {
-    if (!customerName.trim() || !phone.trim() || !email.trim()) {
-      alert("Por favor completá tu nombre, email y teléfono antes de pagar.");
+    setFormError("");
+    const problem = validate({ requireEmail: true });
+    if (problem) {
+      setFormError(problem);
       return;
     }
-
-    if (
-      (deliveryMethod === "flete" || deliveryMethod === "correo") &&
-      !address.trim()
-    ) {
-      alert("Por favor ingresá la dirección de entrega.");
-      return;
-    }
-
+    setSubmitting("mercadopago");
     try {
-      const res = await fetch(`${API_URL}/payments/create-preference`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          customer: {
-            name: customerName,
-            email: email,
-            phone: phone,
-            address:
-              `${address} ${postalCode ? `(CP: ${postalCode})` : ""}`.trim(),
-            notes: notes,
-          },
-          items: cart,
-          shippingCost: deliveryMethod === "correo" ? shippingCost : 0,
-        }),
-      });
-
-      const data = await res.json();
-      if (data.init_point) {
+      const { ok, status, data } = await postJson(
+        "/payments/create-preference",
+        buildPayload(),
+      );
+      if (ok && data.init_point) {
         window.location.href = data.init_point;
-      } else {
-        alert("Hubo un error al generar el enlace de pago.");
+        return;
       }
+      setFormError(errorFromResponse(status, data));
     } catch (err) {
       console.error("Error conectando con Mercado Pago:", err);
+      setFormError("No pudimos conectar con Mercado Pago. Probá de nuevo.");
+    } finally {
+      setSubmitting(null);
     }
   };
 
@@ -301,14 +374,15 @@ const Cart = () => {
             </div>
 
             <div className="checkout-field">
-              <label htmlFor="cEmail">Correo Electrónico *</label>
+              <label htmlFor="cEmail">
+                Correo Electrónico (obligatorio para Mercado Pago)
+              </label>
               <input
                 id="cEmail"
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="Ej: laura@ejemplo.com"
-                required
               />
             </div>
 
@@ -374,9 +448,15 @@ const Cart = () => {
                 <div className="cp-input-group">
                   <input
                     id="cPostal"
-                    type="number"
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={4}
                     value={postalCode}
-                    onChange={(e) => setPostalCode(e.target.value)}
+                    onChange={(e) => {
+                      setPostalCode(e.target.value.replace(/\D/g, ""));
+                      setShippingInfo(null);
+                      setShippingCost(0);
+                    }}
                     placeholder="Ej: 3150"
                   />
                   <button
@@ -388,6 +468,11 @@ const Cart = () => {
                     {calculatingShipping ? "Calculando..." : "Calcular Costo"}
                   </button>
                 </div>
+                {shippingError && (
+                  <p className="checkout-error" role="alert">
+                    {shippingError}
+                  </p>
+                )}
                 {shippingInfo && (
                   <div className="shipping-badge-info">
                     <span>🚚 {shippingInfo.name}</span>
@@ -428,18 +513,22 @@ const Cart = () => {
             <div className="checkout-summary-box">
               <div className="summary-row">
                 <span>Subtotal productos:</span>
-                <span>${totalPrice.toLocaleString("es-AR")}</span>
+                <span>${formatMoney(totalPrice)}</span>
               </div>
               {deliveryMethod === "correo" && (
                 <div className="summary-row">
                   <span>Costo de envío:</span>
-                  <span>${shippingCost.toLocaleString("es-AR")}</span>
+                  <span>
+                    {shippingInfo
+                      ? `$${formatMoney(shippingCost)}`
+                      : "Calculalo con tu código postal"}
+                  </span>
                 </div>
               )}
               <div className="summary-row total">
                 <span>Total Estimado:</span>
                 <span>
-                  ${(totalPrice + shippingCost).toLocaleString("es-AR")}
+                  ${formatMoney(totalPrice + shippingCost)}
                 </span>
               </div>
               <small className="summary-hint">
@@ -448,16 +537,31 @@ const Cart = () => {
               </small>
             </div>
 
-            <button type="submit" className="btn-submit-order">
-              Enviar Pedido por WhatsApp 📲
+            {formError && (
+              <p className="checkout-error" role="alert">
+                {formError}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              className="btn-submit-order"
+              disabled={submitting !== null}
+            >
+              {submitting === "whatsapp"
+                ? "Registrando pedido..."
+                : "Enviar Pedido por WhatsApp 📲"}
             </button>
             <div className="checkout-buttons-group">
               <button
                 type="button"
                 className="btn-mp-checkout"
                 onClick={handlePayWithMercadoPago}
+                disabled={submitting !== null}
               >
-                Pagar con Mercado Pago 💳
+                {submitting === "mercadopago"
+                  ? "Generando link de pago..."
+                  : "Pagar con Mercado Pago 💳"}
               </button>
             </div>
           </form>

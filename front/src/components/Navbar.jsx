@@ -2,6 +2,7 @@ import { Link, NavLink } from "react-router-dom";
 import "../styles/navbar.css";
 import { useCart } from "../context/CartContext.jsx";
 import { useState, useEffect } from "react";
+import { shopConfig } from "../config/shopConfig.js";
 
 const Navbar = () => {
   const { totalItems } = useCart();
@@ -36,13 +37,13 @@ const Navbar = () => {
           </button>
 
           <Link to="/" className="brand-logo" onClick={() => setIsOpen(false)}>
-            <span className="brand-title">Hilaria</span>
+            <span className="brand-title">Nüdo</span>
             <span className="brand-sub">Mercería &amp; Telas</span>
           </Link>
 
           <nav className={`header-nav ${isOpen ? "open" : ""}`}>
             <div className="mobile-nav-header">
-              <span className="brand-title">Hilaria</span>
+              <span className="brand-title">Nüdo</span>
               <button
                 type="button"
                 className="mobile-close-btn"
@@ -75,7 +76,7 @@ const Navbar = () => {
             </NavLink>
 
             <a
-              href="https://wa.me/5493435611122"
+              href={`https://wa.me/${shopConfig.whatsAppNumber}`}
               target="_blank"
               rel="noreferrer"
               className="nav-item nav-external"

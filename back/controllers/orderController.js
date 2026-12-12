@@ -1,55 +1,49 @@
 const OrderRepository = require("../repositories/orderRepository.js");
+const { buildCheckout } = require("../services/checkoutService.js");
+const { badRequest, notFound, parseId } = require("../utils/httpError.js");
 
 const OrderController = {
+  // Pedido por WhatsApp: se registra con precios y stock verificados en el
+  // servidor y se devuelven los importes para armar el mensaje.
   createOrder: async (req, res) => {
-    try {
-      const { customer, total_price, payment_method, items } = req.body;
-      if (!items || items.length === 0) {
-        return res
-          .status(400)
-          .json({ message: "No hay productos en el carrito" });
-      }
-      const orderId = await OrderRepository.create({
-        customer_name: customer?.name || "Cliente web",
-        customer_phone: customer?.phone || null,
-        customer_address: customer?.address || null,
-        customer_notes: customer?.notes || null,
-        total_price: Number(total_price) || 0,
-        payment_method: payment_method || "whatsapp",
-        items: items,
-      });
-      res.status(201).json({ orderId });
-    } catch (error) {
-      res.status(500).json({ error: error.message });
-      console.error(error);
-    }
+    const checkout = await buildCheckout(req.body);
+    const { orderId, orderNumber } = await OrderRepository.create({
+      customer: checkout.customer,
+      lines: checkout.lines,
+      total: checkout.total,
+      paymentMethod: "whatsapp",
+    });
+    res.status(201).json({
+      orderId,
+      orderNumber,
+      lines: checkout.lines,
+      subtotal: checkout.subtotal,
+      shipping: checkout.shipping,
+      total: checkout.total,
+    });
   },
+
   getOrders: async (req, res) => {
-    try {
-      const orders = await OrderRepository.getAll();
-      res.status(200).json(orders);
-    } catch (error) {
-      res.status(500).json({ error: error.message });
-    }
+    res.status(200).json(await OrderRepository.getAll());
   },
+
   getOrderDetail: async (req, res) => {
-    try {
-      const order = await OrderRepository.getById(req.params.id);
-      if (!order) return res.status(404).json({ message: "Order not found" });
-      return res.status(200).json(order);
-    } catch (error) {
-      res.status(500).json({ error: error.message });
-    }
+    const order = await OrderRepository.getById(parseId(req.params.id, "pedido"));
+    if (!order) throw notFound("Pedido no encontrado");
+    res.status(200).json(order);
   },
+
   updateOrderStatus: async (req, res) => {
-    try {
-      const { status } = req.body;
-      const success = await OrderRepository.updateStatus(req.params.id, status);
-      if (!success) return res.status(404).json({ message: "Order not found" });
-      return res.status(200).json({ message: "Order updated successfully" });
-    } catch (error) {
-      res.status(500).json({ error: error.message });
+    const id = parseId(req.params.id, "pedido");
+    const { status } = req.body || {};
+    if (!OrderRepository.ORDER_STATUSES.includes(status)) {
+      throw badRequest(
+        `Estado inválido. Valores permitidos: ${OrderRepository.ORDER_STATUSES.join(", ")}`,
+      );
     }
+    const result = await OrderRepository.updateStatus(id, status);
+    if (!result.found) throw notFound("Pedido no encontrado");
+    res.status(200).json({ message: "Pedido actualizado", status });
   },
 };
 

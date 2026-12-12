@@ -11,6 +11,8 @@ import { AdminOrders } from "../pages/admin/AdminOrders.jsx";
 import AdminLayout from "../layouts/AdminLayout.jsx";
 import { AdminCategories } from "../pages/admin/AdminCategories.jsx";
 import { AdminSubcategories } from "../pages/admin/AdminSubcategories.jsx";
+import { AdminHome } from "../pages/admin/AdminHome.jsx";
+import { AdminPrices } from "../pages/admin/AdminPrices.jsx";
 import { PaymentStatus } from "../pages/PaymentStatus.jsx";
 import { ScrollToTop } from "../components/ScrollToTop.jsx";
 
@@ -24,7 +26,6 @@ const AppRouter = () => {
           <Route path="productos" element={<Catalog />} />
           <Route path="carrito" element={<Cart />} />
           <Route path="productos/:id" element={<ProductDetail />} />
-          <Route index element={<Home />} />
           <Route
             path="/pago/exitoso"
             element={<PaymentStatus type="success" />}
@@ -47,7 +48,9 @@ const AppRouter = () => {
             </ProtectedRoute>
           }
         >
-          <Route path="/admin" element={<AdminDashboard />} />
+          <Route path="/admin" element={<AdminHome />} />
+          <Route path="/admin/productos" element={<AdminDashboard />} />
+          <Route path="/admin/precios" element={<AdminPrices />} />
           <Route path="/admin/categories" element={<AdminCategories />} />
           <Route path="/admin/orders" element={<AdminOrders />} />
           <Route path="/admin/subcategories" element={<AdminSubcategories />} />

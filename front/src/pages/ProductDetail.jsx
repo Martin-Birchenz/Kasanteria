@@ -1,14 +1,10 @@
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
-import { getProductById, API_URL } from "../services/api.js";
+import { getProductById } from "../services/api.js";
 import { Loader } from "../components/Loader.jsx";
 import { useCart } from "../context/CartContext.jsx";
 import "../styles/productDetail.css";
-
-const resolveImageUrl = (path) => {
-  if (!path) return "https://placehold.co/500x500/ede4d8/a0604a?text=Hilaria";
-  return path.startsWith("http") ? path : `${API_URL}${path}`;
-};
+import { resolveImageUrl } from "../utils/images.js";
 
 export const ProductDetail = () => {
   const { id } = useParams();
@@ -20,7 +16,7 @@ export const ProductDetail = () => {
   const [quantity, setQuantity] = useState(1);
   const [selectedVariant, setSelectedVariant] = useState(null);
   const [selectedColor, setSelectedColor] = useState("");
-  const [error, setError] = useState(null);
+  const [, setError] = useState(null);
   const [addedMessage, setAddedMessage] = useState(false);
 
   useEffect(() => {
@@ -158,7 +154,7 @@ export const ProductDetail = () => {
             <img
               src={
                 selectedImage ||
-                "https://placehold.co/500x500/ede4d8/a0604a?text=Nüdo+e+Hilarias"
+                "https://placehold.co/500x500/ede4d8/a0604a?text=N%C3%BCdo"
               }
               alt={product.name}
             />

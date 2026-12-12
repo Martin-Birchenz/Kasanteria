@@ -2,6 +2,8 @@ import { useState, useEffect, useMemo } from "react";
 import { Loader } from "../../components/Loader.jsx";
 import { API_URL } from "../../services/api.js";
 import { useAuth } from "../../context/AuthContext.jsx";
+import { adminFetch } from "../../services/adminApi.js";
+import { EditableName, VisibilityToggle } from "../../components/admin/TaxonomyRowActions.jsx";
 import "../../styles/adminCategories.css";
 
 export const AdminCategories = () => {
@@ -20,13 +22,9 @@ export const AdminCategories = () => {
   const loadCategories = async () => {
     try {
       setLoading(true);
-      const res = await fetch(`${API_URL}/categories`);
-      if (res.ok) {
-        const data = await res.json();
-        setCategories(data);
-      }
+      setCategories(await adminFetch("/categories/admin", { token }));
     } catch (error) {
-      console.error(error);
+      setFeedback({ message: error.message, type: "danger" });
     } finally {
       setLoading(false);
     }
@@ -61,6 +59,20 @@ export const AdminCategories = () => {
       });
   }, [categories, searchTerm, sortOrder]);
 
+  const updateCategory = async (cat, changes, successMessage) => {
+    try {
+      await adminFetch(`/categories/${cat.idcategories}`, { token, method: "PUT", body: changes });
+      setCategories((prev) =>
+        prev.map((c) => (c.idcategories === cat.idcategories ? { ...c, ...changes } : c)),
+      );
+      setFeedback({ message: successMessage, type: "success" });
+      return true;
+    } catch (error) {
+      setFeedback({ message: error.message, type: "danger" });
+      return false;
+    }
+  };
+
   const handleCreateCategory = async (event) => {
     event.preventDefault();
     if (!newCatName.trim() || submitting) return;
@@ -82,7 +94,7 @@ export const AdminCategories = () => {
       const data = await res.json();
 
       if (!res.ok) {
-        throw new Error(data.error || "Error al crear la categoría");
+        throw new Error(data.message || data.error || "Error al crear la categoría");
       }
 
       setFeedback({ message: "Categoría creada con éxito", type: "success" });
@@ -197,21 +209,38 @@ export const AdminCategories = () => {
               <table className="cat-table">
                 <thead>
                   <tr>
-                    <th>ID</th>
                     <th>Nombre</th>
-                    <th>Slug (URL)</th>
+                    <th>Productos</th>
+                    <th>En la tienda</th>
                   </tr>
                 </thead>
                 <tbody>
                   {filteredCategories.map((cat) => (
-                    <tr key={cat.idcategories}>
+                    <tr key={cat.idcategories} className={Number(cat.is_active) === 1 ? "" : "row-hidden"}>
                       <td>
-                        <strong>#{cat.idcategories}</strong>
+                        <EditableName
+                          key={cat.name}
+                          name={cat.name}
+                          onSave={(name) => updateCategory(cat, { name }, "Nombre actualizado")}
+                        />
+                      </td>
+                      <td className="num-cell">
+                        {cat.products}
+                        <small> en {cat.subcategories} subcat.</small>
                       </td>
                       <td>
-                        <span className="cat-badge">{cat.name}</span>
+                        <VisibilityToggle
+                          active={cat.is_active}
+                          label={cat.name}
+                          onToggle={(on) =>
+                            updateCategory(
+                              cat,
+                              { is_active: on ? 1 : 0 },
+                              on ? `"${cat.name}" vuelve a verse en la tienda` : `"${cat.name}" quedó oculta`,
+                            )
+                          }
+                        />
                       </td>
-                      <td className="cat-slug-cell">/{cat.slug}</td>
                     </tr>
                   ))}
                 </tbody>

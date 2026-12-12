@@ -1,4 +1,5 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Loader } from "../../components/Loader.jsx";
 import "../../styles/admin.css";
 import { API_URL } from "../../services/api.js";
@@ -11,6 +12,26 @@ export const AdminOrders = () => {
   const [modalLoading, setModalLoading] = useState(false);
   const [error, setError] = useState(null);
   const [message, setMessage] = useState(null);
+  const [searchParams] = useSearchParams();
+  const [statusFilter, setStatusFilter] = useState(searchParams.get("estado") || "todos");
+  const [search, setSearch] = useState("");
+
+  const counts = useMemo(() => {
+    const c = { todos: orders.length, pendiente: 0, completado: 0, cancelado: 0 };
+    for (const o of orders) if (c[o.status] !== undefined) c[o.status] += 1;
+    return c;
+  }, [orders]);
+
+  const filteredOrders = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return orders.filter((o) => {
+      if (statusFilter !== "todos" && o.status !== statusFilter) return false;
+      if (!term) return true;
+      return [o.customer_name, o.customer_phone, o.order_number, o.customer_address]
+        .filter(Boolean)
+        .some((v) => String(v).toLowerCase().includes(term));
+    });
+  }, [orders, statusFilter, search]);
 
   const { token } = useAuth();
 
@@ -79,6 +100,7 @@ export const AdminOrders = () => {
         ) {
           setSelectedOrder((prev) => ({ ...prev, status: newStatus }));
         }
+        window.dispatchEvent(new Event("orders-changed"));
         setMessage("Estado del pedido actualizado");
       } else {
         setError("No se pudo actualizar el estado del pedido");
@@ -186,10 +208,43 @@ export const AdminOrders = () => {
         </button>
       </div>
 
+      <div className="orders-filters">
+        <div className="orders-status-pills" role="tablist" aria-label="Filtrar por estado">
+          {[
+            ["todos", "Todos"],
+            ["pendiente", "Por confirmar"],
+            ["completado", "Completados"],
+            ["cancelado", "Cancelados"],
+          ].map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              role="tab"
+              aria-selected={statusFilter === value}
+              className={`status-pill ${statusFilter === value ? "active" : ""}`}
+              onClick={() => setStatusFilter(value)}
+            >
+              {label} <span>{counts[value]}</span>
+            </button>
+          ))}
+        </div>
+        <input
+          type="search"
+          className="orders-search"
+          placeholder="Buscar por nombre, teléfono o número de pedido"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      </div>
+
       {loading ? (
         <Loader message="Cargando pedidos..." />
       ) : orders.length === 0 ? (
-        <p className="empty-msg">No hay pedidos registrados aún.</p>
+        <p className="empty-msg">
+          Todavía no hay pedidos. Cuando un cliente compre por WhatsApp o Mercado Pago, va a aparecer acá.
+        </p>
+      ) : filteredOrders.length === 0 ? (
+        <p className="empty-msg">No hay pedidos con ese filtro.</p>
       ) : (
         <div className="table-responsive">
           <table className="orders-table">
@@ -205,7 +260,7 @@ export const AdminOrders = () => {
               </tr>
             </thead>
             <tbody>
-              {orders.map((o) => {
+              {filteredOrders.map((o) => {
                 const id = o.idorders || o.id;
                 return (
                   <tr key={id}>

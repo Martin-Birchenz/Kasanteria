@@ -1,81 +1,47 @@
 const ProductRepository = require("../repositories/productRepository.js");
-
-const generateSlug = (name) => {
-  return name
-    .toLowerCase()
-    .trim()
-    .replace(/[^\w\s-]/g, "")
-    .replace(/[\s_-]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-};
+const slugify = require("../utils/slugify.js");
+const { badRequest, notFound } = require("../utils/httpError.js");
 
 const hasValidVariants = (variantsRaw) => {
   if (!variantsRaw) return false;
   try {
-    const parsed =
-      typeof variantsRaw === "string" ? JSON.parse(variantsRaw) : variantsRaw;
+    const parsed = typeof variantsRaw === "string" ? JSON.parse(variantsRaw) : variantsRaw;
     return Array.isArray(parsed) && parsed.length > 0;
   } catch {
     return false;
   }
 };
 
+const validate = (productData) => {
+  const name = typeof productData.name === "string" ? productData.name.trim() : "";
+  if (!name) throw badRequest("El nombre es obligatorio");
+  if (name.length > 255) throw badRequest("El nombre es demasiado largo");
+  if ((productData.description || "").length > 255) {
+    throw badRequest("La descripción es demasiado larga (máximo 255 caracteres)");
+  }
+  const hasVariants = hasValidVariants(productData.variants);
+  if (!hasVariants && !(Number(productData.price) > 0)) {
+    throw badRequest("Cargá un precio mayor a 0 o al menos una medida con precio");
+  }
+  return name;
+};
+
 const ProductService = {
-  getAll: async () => {
-    return await ProductRepository.getAll();
-  },
+  getAll: (options) => ProductRepository.getAll(options),
+
   create: async (productData, files) => {
-    const hasVariants = hasValidVariants(productData.variants);
-
-    if (!productData.name || (!productData.price && !hasVariants)) {
-      throw new Error(
-        "El nombre y al menos un precio general o una medida son obligatorios",
-      );
-    }
-    const slug = generateSlug(productData.name);
-
-    const completeData = { ...productData, slug };
-
-    const productId = await ProductRepository.create(completeData);
-
-    if (files && files.length > 0) {
-      for (let i = 0; i < files.length; i++) {
-        const imagePath = files[i].path;
-        const isPrimary = i === 0 ? 1 : 0;
-        await ProductRepository.addImage(productId, imagePath, isPrimary);
-      }
-    }
-    return { id: productId, ...completeData };
+    const name = validate(productData);
+    const data = { ...productData, name, slug: slugify(name) };
+    const productId = await ProductRepository.create(data, (files || []).map((f) => f.path));
+    return { id: productId, ...data };
   },
+
   update: async (id, productData, files) => {
-    const hasVariants = hasValidVariants(productData.variants);
-
-    if (!productData.name || (!productData.price && !hasVariants)) {
-      throw new Error(
-        "El nombre y al menos un precio general o una medida son obligatorios",
-      );
-    }
-    const slug = generateSlug(productData.name);
-
-    await ProductRepository.update(id, {
-      ...productData,
-      slug,
-    });
-
-    if (files && files.length > 0) {
-      const currentProduct = await ProductRepository.getById(id);
-      const hasPrimaryImage = currentProduct?.images?.some(
-        (img) => img.is_primary === 1,
-      );
-
-      for (let i = 0; i < files.length; i++) {
-        const imagePath = files[i].path;
-        const isPrimary = !hasPrimaryImage && i === 0 ? 1 : 0;
-        await ProductRepository.addImage(id, imagePath, isPrimary);
-      }
-    }
-
-    return { id, ...productData, slug };
+    const name = validate(productData);
+    const data = { ...productData, name, slug: slugify(name) };
+    const affected = await ProductRepository.update(id, data, (files || []).map((f) => f.path));
+    if (!affected) throw notFound("Producto no encontrado");
+    return { id, ...data };
   },
 };
 

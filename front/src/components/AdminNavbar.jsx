@@ -1,11 +1,38 @@
+import { useEffect, useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
+import { adminFetch } from "../services/adminApi.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import "../styles/adminNavbar.css";
+import "../styles/adminHome.css";
 import nudoLogo from "../assets/nudo.png";
 
 export const AdminNavbar = () => {
-  const { user, logout } = useAuth();
+  const { user, logout, token } = useAuth();
   const navigate = useNavigate();
+  const [pending, setPending] = useState(0);
+
+  // Aviso de pedidos por confirmar: se revisa cada minuto y al cambiar un estado.
+  useEffect(() => {
+    let alive = true;
+    const check = () =>
+      adminFetch("/admin/pending-count", { token })
+        .then((d) => alive && setPending(d.pending))
+        .catch(() => {});
+    check();
+    const timer = setInterval(check, 60000);
+    window.addEventListener("orders-changed", check);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+      window.removeEventListener("orders-changed", check);
+    };
+  }, [token]);
+
+  useEffect(() => {
+    document.title = pending > 0 ? `(${pending}) Panel · Nüdo` : "Panel · Nüdo";
+  }, [pending]);
+
+  const linkClass = ({ isActive }) => (isActive ? "admin-link active" : "admin-link");
 
   const handleLogout = async () => {
     await logout();
@@ -18,7 +45,7 @@ export const AdminNavbar = () => {
         <div className="admin-brand">
           <img
             src={nudoLogo}
-            alt="Logo Hilaria"
+            alt="Logo Nüdo"
             className="admin-brand-logo"
             style={{
               width: "34px",
@@ -28,7 +55,7 @@ export const AdminNavbar = () => {
             }}
           />
           <div>
-            <h1 className="admin-brand-title">Hilaria</h1>
+            <h1 className="admin-brand-title">Nüdo</h1>
             <span className="admin-user-tag">
               {user?.name || "Administrador"}
             </span>
@@ -36,41 +63,28 @@ export const AdminNavbar = () => {
         </div>
 
         <nav className="admin-links">
-          <NavLink
-            to="/admin"
-            end
-            className={({ isActive }) =>
-              isActive ? "admin-link active" : "admin-link"
-            }
-          >
+          <NavLink to="/admin" end className={linkClass}>
+            🏠 Inicio
+          </NavLink>
+          <NavLink to="/admin/orders" className={linkClass}>
+            📋 Pedidos
+            {pending > 0 && (
+              <span className="nav-badge" aria-label={`${pending} por confirmar`}>
+                {pending}
+              </span>
+            )}
+          </NavLink>
+          <NavLink to="/admin/productos" className={linkClass}>
             📦 Productos
           </NavLink>
-
-          <NavLink
-            to="/admin/categories"
-            className={({ isActive }) =>
-              isActive ? "admin-link active" : "admin-link"
-            }
-          >
+          <NavLink to="/admin/precios" className={linkClass}>
+            📈 Precios
+          </NavLink>
+          <NavLink to="/admin/categories" className={linkClass}>
             🏷️ Categorías
           </NavLink>
-
-          <NavLink
-            to="/admin/subcategories"
-            className={({ isActive }) =>
-              isActive ? "admin-link active" : "admin-link"
-            }
-          >
+          <NavLink to="/admin/subcategories" className={linkClass}>
             🧵 Subcategorías
-          </NavLink>
-
-          <NavLink
-            to="/admin/orders"
-            className={({ isActive }) =>
-              isActive ? "admin-link active" : "admin-link"
-            }
-          >
-            📋 Pedidos
           </NavLink>
         </nav>
 

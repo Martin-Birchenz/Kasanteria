@@ -1,5 +1,19 @@
 import { API_URL } from "../services/api.js";
 
+// Productos para el panel: incluye los pausados (la API pública ya no los devuelve).
+export const getAdminProducts = async (token) => {
+  const response = await fetch(`${API_URL}/products/admin`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (response.status === 401 || response.status === 403) {
+    window.location.href = "/login";
+    throw new Error("Sesión expirada. Por favor, iniciá sesión nuevamente.");
+  }
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.message || "Error al obtener los productos");
+  return data;
+};
+
 export const createProductWithImages = async (formData, token) => {
   const headers = token ? { Authorization: `Bearer ${token}` } : {};
   const response = await fetch(`${API_URL}/products`, {

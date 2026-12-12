@@ -1,12 +1,11 @@
 import "../styles/productCard.css";
 import { useCart } from "../context/CartContext.jsx";
+import { resolveImageUrl } from "../utils/images.js";
 
 export const ProductCard = ({ product }) => {
   const { addToCart } = useCart();
 
-  const imageUrl = product.image_path
-    ? `http://localhost:3000${product.image_path}`
-    : "https://via.placeholder.com/300x300?text=Kasantereía";
+  const imageUrl = resolveImageUrl(product.image_path);
 
   return (
     <article className="product-card">

@@ -23,6 +23,16 @@ const storage = new CloudinaryStorage({
   },
 });
 
-const upload = multer({ storage: storage });
+const upload = multer({
+  storage,
+  limits: { fileSize: 5 * 1024 * 1024, files: 5 },
+  fileFilter: (req, file, cb) => {
+    if (/^image\/(jpeg|png|webp)$/.test(file.mimetype)) return cb(null, true);
+    const err = new Error("Solo se permiten imágenes JPG, PNG o WEBP");
+    err.status = 400;
+    err.expose = true;
+    cb(err);
+  },
+});
 
 module.exports = { upload, cloudinary };

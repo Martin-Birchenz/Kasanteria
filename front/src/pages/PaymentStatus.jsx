@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useCart } from "../context/CartContext.jsx";
 import "../styles/paymentStatus.css";
+import { shopConfig } from "../config/shopConfig.js";
 
 export const PaymentStatus = ({ type }) => {
   const { clearCart } = useCart();
@@ -20,7 +21,7 @@ export const PaymentStatus = ({ type }) => {
     success: {
       icon: "🎉",
       title: "¡Pago Acreditado con Éxito!",
-      subtitle: "Muchas gracias por tu compra en Punto & Trama.",
+      subtitle: "Muchas gracias por tu compra en Nüdo.",
       desc: "Tu pedido ya ingresó a nuestro sistema y lo estamos preparando con todo el cuidado.",
       btnText: "Volver a la tienda",
       btnClass: "btn-success-view",
@@ -69,7 +70,7 @@ export const PaymentStatus = ({ type }) => {
             {current.btnText}
           </Link>
           <a
-            href="https://wa.me/5493435611122"
+            href={`https://wa.me/${shopConfig.whatsAppNumber}`}
             target="_blank"
             rel="noreferrer"
             className="btn-status-support"

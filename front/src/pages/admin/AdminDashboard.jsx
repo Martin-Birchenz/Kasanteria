@@ -1,12 +1,12 @@
 import { useEffect, useState, useMemo } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext.jsx";
 import {
-  getProducts,
   getCategories,
   getSubcategories,
-  API_URL,
 } from "../../services/api.js";
 import {
+  getAdminProducts,
   createProductWithImages,
   updateProductWithImages,
   toggleProductsStatus,
@@ -15,6 +15,7 @@ import {
 } from "../../services/adminService.js";
 import { Loader } from "../../components/Loader.jsx";
 import "../../styles/adminDashboard.css";
+import { resolveImageUrl } from "../../utils/images.js";
 
 const PRESET_COLORS = [
   { name: "Blanco", hex: "#FFFFFF" },
@@ -40,11 +41,6 @@ const PRESET_COLORS = [
   { name: "Dorado", hex: "#D4AF37" },
   { name: "Plateado", hex: "#C0C0C0" },
 ];
-
-const resolveImageUrl = (path) => {
-  if (!path) return "https://placehold.co/400x400/ede4d8/9e5a44?text=Hilaria";
-  return path.startsWith("http") ? path : `${API_URL}${path}`;
-};
 
 export const AdminDashboard = () => {
   const { token } = useAuth();
@@ -81,13 +77,20 @@ export const AdminDashboard = () => {
   // Estados para buscador y filtros del inventario
   const [searchInventory, setSearchInventory] = useState("");
   const [filterCategory, setFilterCategory] = useState("all");
-  const [filterStatus, setFilterStatus] = useState("all");
+  const [searchParams] = useSearchParams();
+  const [filterStatus, setFilterStatus] = useState(
+    searchParams.get("filtro") === "stock-bajo" ? "low-stock" : "all",
+  );
 
   const loadData = async () => {
     try {
       setLoading(true);
       const [productsData, categoriesData, subcategoriesData] =
-        await Promise.all([getProducts(), getCategories(), getSubcategories()]);
+        await Promise.all([
+          getAdminProducts(token),
+          getCategories(),
+          getSubcategories(),
+        ]);
       setProducts(productsData);
       setCategories(categoriesData);
       setSubcategories(subcategoriesData);

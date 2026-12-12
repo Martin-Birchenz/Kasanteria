@@ -3,7 +3,7 @@ import { useAuth } from "../context/AuthContext.jsx";
 import { Loader } from "./Loader.jsx";
 
 export const ProtectedRoute = ({ children }) => {
-  const { isAuthenticated, isAdmin, loading, user } = useAuth();
+  const { isAuthenticated, isAdmin, loading } = useAuth();
 
   if (loading) {
     return <Loader message="Cargando usuario..." />;

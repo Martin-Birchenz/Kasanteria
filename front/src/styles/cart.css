@@ -480,3 +480,19 @@
     align-items: flex-start;
   }
 }
+
+.checkout-error {
+  margin: 0.5rem 0;
+  padding: 0.6rem 0.8rem;
+  border-radius: 8px;
+  background: #fdecea;
+  color: #8a1c12;
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+.btn-submit-order:disabled,
+.btn-mp-checkout:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

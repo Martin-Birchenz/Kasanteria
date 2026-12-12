@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import "../styles/footer.css";
+import { shopConfig, formatWhatsApp } from "../config/shopConfig.js";
 
 export const Footer = () => {
   const currentYear = new Date().getFullYear();
@@ -8,32 +9,38 @@ export const Footer = () => {
     <footer className="main-footer">
       <div className="footer-container">
         <div className="footer-col brand-col">
-          <h3 className="footer-logo">Hilaria</h3>
+          <h3 className="footer-logo">Nüdo</h3>
           <p className="footer-text">
             Hilados de primera calidad, insumos textiles y mercería creativa
             seleccionados con dedicación para artesanos y amantes de las
             manualidades.
           </p>
-          <div className="footer-socials">
-            <a
-              href="https://instagram.com"
-              target="_blank"
-              rel="noreferrer"
-              aria-label="Instagram"
-              className="social-link"
-            >
-              <i className="fa-brands fa-instagram"></i> Instagram
-            </a>
-            <a
-              href="https://facebook.com"
-              target="_blank"
-              rel="noreferrer"
-              aria-label="Facebook"
-              className="social-link"
-            >
-              <i className="fa-brands fa-facebook"></i> Facebook
-            </a>
-          </div>
+          {(shopConfig.instagram || shopConfig.facebook) && (
+            <div className="footer-socials">
+              {shopConfig.instagram && (
+                <a
+                  href={shopConfig.instagram}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label="Instagram"
+                  className="social-link"
+                >
+                  <i className="fa-brands fa-instagram"></i> Instagram
+                </a>
+              )}
+              {shopConfig.facebook && (
+                <a
+                  href={shopConfig.facebook}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label="Facebook"
+                  className="social-link"
+                >
+                  <i className="fa-brands fa-facebook"></i> Facebook
+                </a>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="footer-col">
@@ -57,20 +64,23 @@ export const Footer = () => {
         <div className="footer-col">
           <h4>Contacto</h4>
           <ul className="footer-contact">
-            <li>📍 Nogoyá, Entre Ríos, Argentina</li>
+            {shopConfig.address && <li>📍 {shopConfig.address}</li>}
             <li>
-              <i className="fa-brands fa-whatsapp"></i>
-              {""} WhatsApp:{" "}
+              <i className="fa-brands fa-whatsapp"></i> WhatsApp:{" "}
               <a
-                href="https://wa.me/5493435123456"
+                href={`https://wa.me/${shopConfig.whatsAppNumber}`}
                 target="_blank"
                 rel="noreferrer"
               >
-                +54 9 3435 12-3456
+                {formatWhatsApp()}
               </a>
             </li>
-            <li>✉️ info@kasanteria.com</li>
-            <li>🕒 Lun a Sáb: 09:00 a 19:00 hs</li>
+            {shopConfig.email && (
+              <li>
+                ✉️ <a href={`mailto:${shopConfig.email}`}>{shopConfig.email}</a>
+              </li>
+            )}
+            {shopConfig.hours && <li>🕒 {shopConfig.hours}</li>}
           </ul>
         </div>
 
@@ -90,7 +100,7 @@ export const Footer = () => {
 
       <div className="footer-bottom">
         <div className="footer-bottom-container">
-          <p>© {currentYear} Hilaria. Todos los derechos reservados.</p>
+          <p>© {currentYear} Nüdo. Todos los derechos reservados.</p>
           <p className="dev-credit">Hecho con dedicación para artesanos.</p>
         </div>
       </div>

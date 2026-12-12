@@ -6,15 +6,11 @@ import {
   getSubcategories,
   getProducts,
   getFeatured,
-  API_URL,
 } from "../services/api";
 import { Loader } from "../components/Loader.jsx";
 import "../styles/shopFlow.css";
-
-const resolveImageUrl = (path) => {
-  if (!path) return "https://placehold.co/400x400/ede4d8/9e5a44?text=Hilaria";
-  return path.startsWith("http") ? path : `${API_URL}${path}`;
-};
+import { resolveImageUrl } from "../utils/images.js";
+import { shopConfig } from "../config/shopConfig.js";
 
 export const Home = () => {
   const { addToCart } = useCart();
@@ -108,7 +104,7 @@ export const Home = () => {
   if (loading) {
     return (
       <div className="home-loader-wrap">
-        <Loader message="Abriendo el taller de Hilaria..." />
+        <Loader message="Abriendo el taller de Nüdo..." />
       </div>
     );
   }
@@ -208,7 +204,7 @@ export const Home = () => {
               Explorar Catálogo
             </a>
             <a
-              href="https://wa.me/5493435611122"
+              href={`https://wa.me/${shopConfig.whatsAppNumber}`}
               target="_blank"
               rel="noreferrer"
               className="btn-hero-secondary"

@@ -1,100 +1,75 @@
 const userRepository = require("../repositories/userRepository.js");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
-const { SECRET_KEY } = require("../middlewares/authMiddleware.js");
+const { SECRET_KEY, readToken, decode } = require("../middlewares/authMiddleware.js");
+const { badRequest, HttpError } = require("../utils/httpError.js");
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// Hash fijo para comparar aunque el email no exista y no revelar, por el
+// tiempo de respuesta, qué emails están registrados.
+const DUMMY_HASH = bcrypt.hashSync("usuario-inexistente", 10);
+
+const publicUser = (u) => ({ id: u.id ?? u.idusers, email: u.email, role: u.role, name: u.name });
 
 const authController = {
   login: async (req, res) => {
-    try {
-      const { email, password } = req.body;
-
-      const user = await userRepository.findByEmail(email);
-
-      if (!user) {
-        return res.status(401).json({ message: "Datos de acceso incorrectos" });
-      }
-
-      const validPassword = await bcrypt.compare(password, user.password);
-
-      if (!validPassword) {
-        return res.status(401).json({ message: "Datos de acceso incorrectos" });
-      }
-
-      const token = jwt.sign(
-        {
-          id: user.idusers,
-          email: user.email,
-          role: user.role,
-          name: user.name,
-        },
-        SECRET_KEY,
-        { expiresIn: "7h" },
-      );
-
-      res.cookie("puntoytrama", token, {
-        httpOnly: true,
-        secure: true,
-        sameSite: "none",
-        maxAge: 7 * 60 * 60 * 1000,
-      });
-
-      return res.status(200).json({
-        message: "Login successful",
-        token,
-        user: {
-          id: user.idusers,
-          email: user.email,
-          role: user.role,
-          name: user.name,
-        },
-      });
-    } catch (error) {
-      return res.status(500).json({ message: "Internal server error" });
+    const { email, password } = req.body || {};
+    if (typeof email !== "string" || typeof password !== "string" || !email || !password) {
+      throw badRequest("Ingresá email y contraseña");
     }
+
+    const user = await userRepository.findByEmail(email.trim().toLowerCase());
+    const valid = await bcrypt.compare(password, user ? user.password : DUMMY_HASH);
+    if (!user || !valid) {
+      throw new HttpError(401, "Datos de acceso incorrectos");
+    }
+
+    const token = jwt.sign(
+      { id: user.idusers, email: user.email, role: user.role, name: user.name },
+      SECRET_KEY,
+      { expiresIn: "7h" },
+    );
+
+    res.status(200).json({ message: "Login correcto", token, user: publicUser(user) });
   },
+
+  // Solo un administrador logueado puede crear otro (ver authRoutes).
   registerAdmin: async (req, res) => {
-    try {
-      const { name, email, password } = req.body;
-      const hashedPassword = await bcrypt.hash(password, 10);
-      const userId = await userRepository.create({
-        name,
-        email,
-        hashedPassword,
-      });
-      return res
-        .status(201)
-        .json({ message: "User created successfully", userId });
-    } catch (error) {
-      return res.status(500).json({ message: "Internal server error" });
+    const { name, email, password } = req.body || {};
+    if (typeof name !== "string" || !name.trim() || name.trim().length > 100) {
+      throw badRequest("El nombre es obligatorio (máximo 100 caracteres)");
     }
+    if (typeof email !== "string" || !EMAIL_RE.test(email.trim()) || email.length > 150) {
+      throw badRequest("El email no es válido");
+    }
+    if (typeof password !== "string" || password.length < 10) {
+      throw badRequest("La contraseña debe tener al menos 10 caracteres");
+    }
+    const hashedPassword = await bcrypt.hash(password, 10);
+    const userId = await userRepository.create({
+      name: name.trim(),
+      email: email.trim().toLowerCase(),
+      hashedPassword,
+    });
+    res.status(201).json({ message: "Usuario creado", userId });
   },
+
   logout: async (req, res) => {
-    res.clearCookie("puntoytrama");
-    return res.status(200).json({ message: "Logout successful" });
+    // Limpia la cookie de versiones anteriores; el token vive en el navegador.
+    res.clearCookie("puntoytrama", { httpOnly: true, secure: true, sameSite: "none" });
+    res.status(200).json({ message: "Sesión cerrada" });
   },
+
   verifySession: async (req, res) => {
-    const token =
-      req.cookies?.puntoytrama || req.headers["authorization"]?.split(" ")[1];
-
-    if (!token) {
+    const token = readToken(req);
+    const decoded = token ? decode(token) : null;
+    if (!decoded) {
       return res.status(200).json({ authenticated: false, user: null });
     }
-
-    try {
-      const decoded = jwt.verify(token, SECRET_KEY);
-
-      return res.status(200).json({
-        user: {
-          id: decoded.id,
-          email: decoded.email,
-          role: decoded.role,
-          name: decoded.name || "Administrador",
-        },
-      });
-    } catch (err) {
-      console.error(err.message);
-      return res.status(200).json({ authenticated: false, user: null });
-    }
+    res.status(200).json({
+      authenticated: true,
+      user: { ...publicUser(decoded), name: decoded.name || "Administrador" },
+    });
   },
 };
 

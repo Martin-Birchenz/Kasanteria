@@ -1,14 +1,10 @@
 import { useEffect, useState, useMemo } from "react";
-import { getProducts, getCategories, API_URL } from "../services/api.js";
+import { getProducts, getCategories } from "../services/api.js";
 import { useCart } from "../context/CartContext.jsx";
 import { Link } from "react-router-dom";
 import { Loader } from "../components/Loader.jsx";
 import "../styles/catalog.css";
-
-const resolveImageUrl = (path) => {
-  if (!path) return "https://placehold.co/400x400/ede4d8/9e5a44?text=Hilaria";
-  return path.startsWith("http") ? path : `${API_URL}${path}`;
-};
+import { resolveImageUrl } from "../utils/images.js";
 
 const Catalog = () => {
   const [products, setProducts] = useState([]);
